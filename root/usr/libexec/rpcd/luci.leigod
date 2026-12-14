@@ -195,7 +195,7 @@ do_set_config() {
 }
 
 do_install_dep() {
-	local input pkg out code=0
+	local input pkg mgr out code=0
 	input=$(cat)
 	pkg=$(printf '%s' "$input" | jsonfilter -e '@.pkg' 2>/dev/null)
 
@@ -209,12 +209,20 @@ do_install_dep() {
 			;;
 	esac
 
-	if ! command -v apk >/dev/null 2>&1; then
-		printf '{"code":1,"message":"apk package manager not found"}\n'
+	mgr=$(leigod_detect_pkg_mgr)
+	if [ "$mgr" = "apk" ] && command -v apk >/dev/null 2>&1; then
+		out=$(apk add "$pkg" 2>&1) || code=$?
+	elif [ "$mgr" = "opkg" ] && command -v opkg >/dev/null 2>&1; then
+		if [ "$pkg" = "libpcap1" ]; then
+			out=$(opkg install libpcap1 2>&1) || out=$(opkg install libpcap 2>&1) || code=$?
+		else
+			out=$(opkg install "$pkg" 2>&1) || code=$?
+		fi
+	else
+		printf '{"code":1,"message":"Neither apk nor opkg package manager found"}\n'
 		return
 	fi
 
-	out=$(apk add "$pkg" 2>&1) || code=$?
 	printf '{"code":%d,"message":"%s"}\n' "$code" "$(leigod_json_escape "$out")"
 }
 

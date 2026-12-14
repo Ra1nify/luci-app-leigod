@@ -1,6 +1,6 @@
 # luci-app-leigod
 
-OpenWrt 25.12 (`APK` / `fw4` / `nftables`) LuCI2 management application for the Leigod router game acceleration engine (`acc-gw.router`).
+OpenWrt 22.03–25.12 (`fw4` / `nftables`, `APK` and `opkg`) LuCI2 management application for the Leigod router game acceleration engine (`acc-gw.router`). Legacy `fw3` / `iptables-legacy` firmware is intentionally unsupported.
 
 ## Architecture
 
@@ -36,18 +36,29 @@ Kernel modules (`kmod-*`) bind to exact kernel `vermagic` and should be selected
 - In `TPROXY` mode, Leigod marks accelerated traffic with `fwmark 0x99` (table `99` or `100`, `pref 99`), which does not collide with Nikki's `0x80`/`0x81` (`mask 0xff`, `pref 1024`/`1025`).
 - Add `0x99` to Nikki `bypass_fwmark` (`uci add_list nikki.proxy.bypass_fwmark='0x99'`) and direct-route `route-turn.xxghh.biz`, `*.xxghh.biz`, `*.leigod.com`, `*.leigod.cn`, `*.leigodtech.com`, `*.nn.com`, and `119.3.40.126` in Nikki rules.
 
-## Building APK (Zero SDK)
+## Building Packages (Zero SDK)
 
 ```sh
-python3 build_apk.py
+# OpenWrt 25.12+ (APK v2)
+python3 build_apk.py --format apk
+
+# OpenWrt 22.03-24.10 fw4 (opkg IPK)
+python3 build_apk.py --format ipk
+
+# Both formats
+python3 build_apk.py --format both
 ```
 
-Output: `dist/luci-app-leigod_1.0.0_noarch.apk`
-
-Deploy to OpenWrt 25.12:
+Deploy to OpenWrt 25.12 (`apk`):
 ```sh
 scp dist/luci-app-leigod_1.0.0_noarch.apk root@<router-ip>:/tmp/
 ssh root@<router-ip> 'apk add --allow-untrusted /tmp/luci-app-leigod_1.0.0_noarch.apk'
+```
+
+Deploy to OpenWrt 22.03–24.10 `fw4` (`opkg`):
+```sh
+scp dist/luci-app-leigod_1.0.0-1_all.ipk root@<router-ip>:/tmp/
+ssh root@<router-ip> 'opkg install /tmp/luci-app-leigod_1.0.0-1_all.ipk'
 ```
 
 Optional local-only proprietary core companion package (gitignored under `dist/private/`, do not redistribute):

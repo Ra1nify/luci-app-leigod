@@ -39,13 +39,14 @@ return view.extend({
 				var actionCell;
 				if (item.ok) {
 					actionCell = E('span', { 'style': 'opacity:0.65;' }, _('Ready'));
-				} else if (item.installable && pkgMgr === 'apk') {
+				} else if (item.installable && (pkgMgr === 'apk' || pkgMgr === 'opkg')) {
+					var installCmd = (pkgMgr === 'apk' ? 'apk add ' : 'opkg install ') + item.pkg;
 					actionCell = E('button', {
 						'class': 'cbi-button cbi-button-action',
 						'style': 'display:inline-flex;align-items:center;gap:5px;',
 						'click': function() {
 							ui.showModal(_('Installing Package'), [
-								E('p', { 'class': 'spinning' }, 'apk add ' + item.pkg)
+								E('p', { 'class': 'spinning' }, installCmd)
 							]);
 							callInstallDep(item.pkg).then(function(res) {
 								ui.hideModal();
@@ -115,7 +116,7 @@ return view.extend({
 
 			this._renderGroup(
 				_('Layer 1: User-space Runtime Tools'),
-				_('Pure user-space packages. Can be installed at runtime via apk when a compatible repository is configured.'),
+				_('Pure user-space packages. Can be installed at runtime via apk or opkg when a compatible repository is configured.'),
 				userspace, deps && deps.pkg_mgr),
 
 			this._renderGroup(

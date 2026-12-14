@@ -6,13 +6,42 @@
 # shellcheck source=/dev/null
 . /usr/lib/leigod/common.sh
 
-_apk_installed() {
-	local pkg="$1"
-	if command -v apk >/dev/null 2>&1; then
-		apk info -e "$pkg" >/dev/null 2>&1 && return 0
+leigod_detect_pkg_mgr() {
+	if command -v apk >/dev/null 2>&1 || [ -f /lib/apk/db/installed ]; then
+		echo "apk"
+	elif command -v opkg >/dev/null 2>&1 || [ -f /usr/lib/opkg/status ] || [ -f /lib/opkg/status ]; then
+		echo "opkg"
+	else
+		echo "none"
 	fi
-	if [ -f /lib/apk/db/installed ]; then
-		grep -qx "P:${pkg}" /lib/apk/db/installed 2>/dev/null && return 0
+}
+
+_pkg_installed() {
+	local pkg="$1" mgr
+	mgr=$(leigod_detect_pkg_mgr)
+
+	if [ "$mgr" = "apk" ]; then
+		if command -v apk >/dev/null 2>&1; then
+			apk info -e "$pkg" >/dev/null 2>&1 && return 0
+		fi
+		if [ -f /lib/apk/db/installed ]; then
+			grep -qx "P:${pkg}" /lib/apk/db/installed 2>/dev/null && return 0
+		fi
+		return 1
+	fi
+
+	if [ "$mgr" = "opkg" ]; then
+		local sf
+		for sf in /usr/lib/opkg/status /lib/opkg/status; do
+			[ -f "$sf" ] || continue
+			if awk -v p="$pkg" '$1=="Package:" && $2==p {found=1} found && $1=="Status:" && /installed/ {ok=1; exit} /^$/ {found=0} END {exit !ok}' "$sf" 2>/dev/null; then
+				return 0
+			fi
+		done
+		[ -f "/usr/lib/opkg/info/${pkg}.control" ] || [ -f "/lib/opkg/info/${pkg}.control" ] && return 0
+		if command -v opkg >/dev/null 2>&1; then
+			opkg list-installed "$pkg" 2>/dev/null | grep -q "^${pkg} " && return 0
+		fi
 	fi
 	return 1
 }
@@ -21,7 +50,7 @@ _apk_installed() {
 #   1. /sys/module/<mod> or lsmod
 #   2. modprobe <mod>
 #   3. /proc/config.gz CONFIG_<kconfig>=(y|m)
-#   4. APK package database fallback
+#   4. APK / OPKG package database fallback
 leigod_check_kmod_cap() {
 	local mod="$1" kconfig="$2" pkg="$3"
 	if leigod_is_module_loaded "$mod"; then
@@ -33,7 +62,7 @@ leigod_check_kmod_cap() {
 	if [ -n "$kconfig" ] && [ -r /proc/config.gz ]; then
 		zcat /proc/config.gz 2>/dev/null | grep -qE "^CONFIG_${kconfig}=(y|m)$" && return 0
 	fi
-	if [ -n "$pkg" ] && _apk_installed "$pkg"; then
+	if [ -n "$pkg" ] && _pkg_installed "$pkg"; then
 		return 0
 	fi
 	return 1
@@ -45,7 +74,7 @@ leigod_cap_iptables_nft() {
 }
 
 leigod_cap_xt_tproxy_user() {
-	[ -f /usr/lib/xtables/libxt_TPROXY.so ] || _apk_installed "iptables-mod-tproxy"
+	[ -f /usr/lib/xtables/libxt_TPROXY.so ] || _pkg_installed "iptables-mod-tproxy"
 }
 
 leigod_cap_tun_dev() {
@@ -55,24 +84,24 @@ leigod_cap_tun_dev() {
 leigod_cap_ip_full() {
 	command -v ip >/dev/null 2>&1 || return 1
 	ip tuntap help >/dev/null 2>&1 && return 0
-	_apk_installed "ip-full"
+	_pkg_installed "ip-full"
 }
 
 leigod_cap_libpcap() {
 	ls /usr/lib/libpcap.so* /lib/libpcap.so* >/dev/null 2>&1 && return 0
-	_apk_installed "libpcap1" || _apk_installed "libpcap"
+	_pkg_installed "libpcap1" || _pkg_installed "libpcap"
 }
 
 leigod_cap_conntrack() {
-	command -v conntrack >/dev/null 2>&1 || _apk_installed "conntrack"
+	command -v conntrack >/dev/null 2>&1 || _pkg_installed "conntrack"
 }
 
 leigod_cap_ipset() {
-	command -v ipset >/dev/null 2>&1 || _apk_installed "ipset"
+	command -v ipset >/dev/null 2>&1 || _pkg_installed "ipset"
 }
 
 leigod_cap_curl() {
-	command -v curl >/dev/null 2>&1 || _apk_installed "curl"
+	command -v curl >/dev/null 2>&1 || _pkg_installed "curl"
 }
 
 leigod_cap_nft() {
@@ -80,7 +109,7 @@ leigod_cap_nft() {
 }
 
 leigod_cap_upnp() {
-	command -v miniupnpd >/dev/null 2>&1 || _apk_installed "miniupnpd-nftables" || _apk_installed "luci-app-upnp"
+	command -v miniupnpd >/dev/null 2>&1 || _pkg_installed "miniupnpd-nftables" || _pkg_installed "luci-app-upnp"
 }
 
 # Check missing capabilities for a target mode + backend before switching or starting.
@@ -184,7 +213,7 @@ leigod_deps_report_json() {
 	tun_miss=$(leigod_check_mode_ready "tun" "iptables")
 
 	printf '{'
-	printf '"pkg_mgr":"%s",' "$(command -v apk >/dev/null 2>&1 && echo apk || echo none)"
+	printf '"pkg_mgr":"%s",' "$(leigod_detect_pkg_mgr)"
 	printf '"nss_active":%s,' "$k_nss"
 	printf '"fw_ports_ok":%s,' "$fw_ports"
 	printf '"mode_ready":{"tproxy_iptables":%s,"tproxy_nftables":%s,"tun":%s},' \
