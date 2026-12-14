@@ -1,0 +1,83 @@
+#!/bin/sh /etc/rc.common
+# SPDX-License-Identifier: Apache-2.0
+# Sole OpenWrt init script for luci-app-leigod.
+# Boot chain: /etc/init.d/leigod (START=99) -> /usr/lib/leigod/watchdog.sh.
+# Official procd /etc/init.d/acc is intentionally kept disabled.
+
+START=99
+STOP=10
+EXTRA_COMMANDS="reload_fw"
+EXTRA_HELP="	reload_fw	Restore accelerator firewall rules after fw4 reload"
+
+# shellcheck source=/dev/null
+. /usr/lib/leigod/common.sh
+
+_stop_watchdog() {
+	local p
+	for p in $(leigod_find_pids "${LEIGOD_LIB_DIR}/watchdog.sh") $(leigod_find_pids "leigod/monitor.sh"); do
+		kill "$p" >/dev/null 2>&1 || true
+	done
+	sleep 1
+	for p in $(leigod_find_pids "${LEIGOD_LIB_DIR}/watchdog.sh") $(leigod_find_pids "leigod/monitor.sh"); do
+		kill -9 "$p" >/dev/null 2>&1 || true
+	done
+	rm -f "$LEIGOD_WATCHDOG_PID" 2>/dev/null || true
+}
+
+start() {
+	local enabled mode backend nohup_cmd=""
+	enabled=$(uci -q get leigod.base.enabled 2>/dev/null)
+	[ "$enabled" = "0" ] && return 0
+
+	if ! leigod_is_installed; then
+		leigod_log warn "Core binary not installed; skipping service start"
+		return 0
+	fi
+
+	leigod_disable_legacy_procd_acc
+
+	mode=$(leigod_get_configured_mode)
+	backend=$(leigod_get_configured_backend "$mode")
+
+	leigod_sync_mode_config "$mode" "$backend" 0 || return 1
+	leigod_ensure_firewall_ports
+	leigod_ensure_modules "$mode" "$backend"
+
+	_stop_watchdog
+	command -v nohup >/dev/null 2>&1 && nohup_cmd="nohup"
+	${nohup_cmd} /bin/sh "${LEIGOD_LIB_DIR}/watchdog.sh" >/dev/null 2>&1 &
+}
+
+stop() {
+	leigod_disable_legacy_procd_acc
+	_stop_watchdog
+	leigod_graceful_kill_core
+}
+
+restart() {
+	stop
+	sleep 1
+	start
+}
+
+reload_fw() {
+	leigod_is_running || return 0
+	leigod_has_active_acceleration || return 0
+
+	local mode backend rules_missing=0
+	mode=$(leigod_get_configured_mode)
+	backend=$(leigod_get_configured_backend "$mode")
+
+	if [ "$mode" = "tproxy" ] && [ "$backend" = "nftables" ]; then
+		nft list table inet tproxy_table >/dev/null 2>&1 || rules_missing=1
+	else
+		# Avoid iptables -S GAMEACC which prints "Incompatible with this kernel"
+		# on iptables-nft v1.8.10 when chain does not exist.
+		iptables -t mangle -L GAMEACC >/dev/null 2>&1 || rules_missing=1
+	fi
+
+	if [ "$rules_missing" -eq 1 ]; then
+		leigod_log info "Firewall rules cleared by fw4 reload; restarting daemon to restore rules"
+		leigod_graceful_kill_core
+	fi
+}

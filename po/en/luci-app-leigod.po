@@ -1,0 +1,19 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+msgid "Leigod Accelerator"
+msgstr "Leigod Accelerator"
+
+msgid "Overview"
+msgstr "Overview"
+
+msgid "Settings"
+msgstr "Settings"
+
+msgid "Dependencies"
+msgstr "Dependencies"
+
+msgid "Logs"
+msgstr "Logs"

@@ -1,0 +1,7 @@
+# Pinned SHA-256 checksums for official Leigod router core artifacts.
+# Format: <sha256>  <artifact_key>
+# Source: http://119.3.40.126/router_plugin_new/ (sampled 2026-12-14)
+d067e113303e18110d8c65735870b2b8ff4dcf188c6aa1981012b420b3ea929c  acc-bundle-arm64.tar.gz
+963e95190449f051dfcdb16f0f8230545e2e88d1c50f2ec2c69c6637586b7417  acc-gw.router.arm64@1.2.2.70
+ee0d5ef6a7c6b53d30f472e707f7f7c2acebaf7539a39732539371c35408b5a0  acc-gw.router.arm64@1.2.2.78
+3536000ee9eb3997538cb37a14f90d571979734c48b23b8d548eceac16666273  ipdatacloud_country.xdb

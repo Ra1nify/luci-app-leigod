@@ -1,0 +1,19 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Restore Leigod accelerator rules after fw4 reload/restart with 30s debounce.
+
+[ "$ACTION" = "reload" ] || [ "$ACTION" = "restart" ] || exit 0
+[ -x /etc/init.d/leigod ] || exit 0
+
+STAMP="/tmp/leigod_fw_hotplug.stamp"
+NOW=$(date +%s 2>/dev/null || echo 0)
+
+if [ -f "$STAMP" ]; then
+	LAST=$(cat "$STAMP" 2>/dev/null || echo 0)
+	if [ $((NOW - LAST)) -lt 30 ]; then
+		exit 0
+	fi
+fi
+
+echo "$NOW" > "$STAMP" 2>/dev/null || true
+/etc/init.d/leigod reload_fw >/dev/null 2>&1 &

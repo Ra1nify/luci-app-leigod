@@ -1,0 +1,6 @@
+config leigod 'base'
+	option enabled '1'
+	option mode 'tproxy'
+	option fw_backend 'iptables'
+	option nss_flush '1'
+	option log_level 'info'

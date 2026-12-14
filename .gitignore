@@ -1,0 +1,17 @@
+# Local development scaffolding, research notes, and handoff snapshots
+/dev/
+
+# Build artifacts and local binary caches (never commit proprietary binaries)
+/dist/
+/cache/
+*.apk
+*.ipk
+*.tar.gz
+
+# Python / OS / Editor
+__pycache__/
+*.py[cod]
+.DS_Store
+Thumbs.db
+*.swp
+*.swo

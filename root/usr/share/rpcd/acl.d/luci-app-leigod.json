@@ -1,0 +1,31 @@
+{
+	"luci-app-leigod": {
+		"description": "Grant access to Leigod Accelerator management",
+		"read": {
+			"ubus": {
+				"luci.leigod": [
+					"get_status",
+					"get_config",
+					"get_deps",
+					"get_logs"
+				]
+			},
+			"uci": [ "leigod" ]
+		},
+		"write": {
+			"ubus": {
+				"luci.leigod": [
+					"start",
+					"stop",
+					"restart",
+					"set_config",
+					"install_dep",
+					"install_core",
+					"uninstall_core",
+					"clean_residual"
+				]
+			},
+			"uci": [ "leigod" ]
+		}
+	}
+}

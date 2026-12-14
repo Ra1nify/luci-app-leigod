@@ -1,0 +1,327 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# rpcd backend for luci-app-leigod (ubus object: luci.leigod).
+
+# shellcheck source=/dev/null
+. /usr/lib/leigod/common.sh
+# shellcheck source=/dev/null
+. /usr/lib/leigod/deps-check.sh
+
+_get_uptime_str() {
+	local pid start_time hz sys_uptime elapsed h m s
+	pid=$(leigod_get_daemon_pid)
+	[ -n "$pid" ] || return 0
+	start_time=$(awk '{print $22}' "/proc/${pid}/stat" 2>/dev/null)
+	[ -n "$start_time" ] || return 0
+	hz=$(getconf CLK_TCK 2>/dev/null || echo 100)
+	sys_uptime=$(awk '{print int($1)}' /proc/uptime 2>/dev/null || echo 0)
+	elapsed=$((sys_uptime - start_time / hz))
+	[ "$elapsed" -lt 0 ] && elapsed=0
+	h=$((elapsed / 3600))
+	m=$(((elapsed % 3600) / 60))
+	s=$((elapsed % 60))
+	printf '%02d:%02d:%02d' "$h" "$m" "$s"
+}
+
+_count_active_devices() {
+	local cnt=0
+	if [ -s "$LEIGOD_CORE_CONF_TMP" ] && command -v jsonfilter >/dev/null 2>&1; then
+		cnt=$(jsonfilter -i "$LEIGOD_CORE_CONF_TMP" -e '@.acceleration[*]' 2>/dev/null | wc -l)
+	fi
+	printf '%s' "${cnt:-0}"
+}
+
+do_get_status() {
+	local installed="false" running="false" watchdog="false" web_up="false"
+	local cfg_mode run_mode backend ver lan_ip uptime_str active_cnt workers_cnt
+	local nss_active="false" enabled="1"
+
+	leigod_is_installed && installed="true"
+	leigod_is_running && running="true"
+	leigod_is_watchdog_running && watchdog="true"
+	[ -n "$(leigod_get_web_pid)" ] && web_up="true"
+	leigod_is_module_loaded "ecm" && nss_active="true"
+
+	cfg_mode=$(leigod_get_configured_mode)
+	run_mode=$(leigod_get_running_mode)
+	backend=$(leigod_get_configured_backend "$cfg_mode")
+	ver=$(leigod_get_core_version)
+	lan_ip=$(leigod_get_lan_ip 2>/dev/null || echo "")
+	uptime_str=$(_get_uptime_str)
+	active_cnt=$(_count_active_devices)
+	workers_cnt=$(leigod_get_worker_pids | wc -l)
+	enabled=$(uci -q get leigod.base.enabled 2>/dev/null)
+	[ "$enabled" = "0" ] && enabled="false" || enabled="true"
+
+	printf '{"installed":%s,"running":%s,"watchdog_running":%s,"web_running":%s,"enabled":%s,"mode":"%s","running_mode":"%s","fw_backend":"%s","version":"%s","lan_ip":"%s","uptime":"%s","active_devices":%d,"worker_count":%d,"nss_active":%s,"nikki":%s}\n' \
+		"$installed" "$running" "$watchdog" "$web_up" "$enabled" \
+		"$cfg_mode" "$run_mode" "$backend" "$(leigod_json_escape "$ver")" \
+		"$(leigod_json_escape "$lan_ip")" "$uptime_str" \
+		"${active_cnt:-0}" "${workers_cnt:-0}" "$nss_active" \
+		"$(leigod_nikki_coexist_json)"
+}
+
+do_start() {
+	if ! leigod_is_installed; then
+		printf '{"code":1,"message":"Core binary is not installed"}\n'
+		return
+	fi
+
+	local mode backend missing
+	mode=$(leigod_get_configured_mode)
+	backend=$(leigod_get_configured_backend "$mode")
+	missing=$(leigod_check_mode_ready "$mode" "$backend")
+	if [ -n "$missing" ]; then
+		printf '{"code":1,"message":"Missing required capabilities for %s (%s): %s"}\n' \
+			"$mode" "$backend" "$(leigod_json_escape "$missing")"
+		return
+	fi
+
+	uci set leigod.base.enabled='1' 2>/dev/null || true
+	uci commit leigod 2>/dev/null || true
+	/etc/init.d/leigod enable >/dev/null 2>&1 || true
+	/etc/init.d/leigod start >/dev/null 2>&1
+
+	local waited=0
+	while [ "$waited" -lt 12 ]; do
+		leigod_is_running && break
+		sleep 1
+		waited=$((waited + 1))
+	done
+
+	if leigod_is_running; then
+		printf '{"code":0,"message":"Service started"}\n'
+	else
+		printf '{"code":1,"message":"Daemon did not become ready within timeout; inspect logs"}\n'
+	fi
+}
+
+do_stop() {
+	/etc/init.d/leigod stop >/dev/null 2>&1 || true
+	sleep 1
+	if leigod_is_running; then
+		printf '{"code":1,"message":"Failed to stop core daemon"}\n'
+	else
+		printf '{"code":0,"message":"Service stopped and rules cleaned"}\n'
+	fi
+}
+
+do_restart() {
+	/etc/init.d/leigod stop >/dev/null 2>&1 || true
+	sleep 1
+	do_start
+}
+
+do_get_config() {
+	local enabled mode backend nss_flush log_level
+	enabled=$(uci -q get leigod.base.enabled 2>/dev/null)
+	[ "$enabled" = "0" ] && enabled="false" || enabled="true"
+	mode=$(leigod_get_configured_mode)
+	backend=$(leigod_get_configured_backend "$mode")
+	nss_flush=$(uci -q get leigod.base.nss_flush 2>/dev/null)
+	[ "$nss_flush" = "0" ] && nss_flush="false" || nss_flush="true"
+	log_level=$(uci -q get leigod.base.log_level 2>/dev/null)
+	[ -n "$log_level" ] || log_level="info"
+
+	printf '{"enabled":%s,"mode":"%s","fw_backend":"%s","nss_flush":%s,"log_level":"%s"}\n' \
+		"$enabled" "$mode" "$backend" "$nss_flush" "$(leigod_json_escape "$log_level")"
+}
+
+do_set_config() {
+	local input enabled mode backend nss_flush log_level
+	input=$(cat)
+	enabled=$(printf '%s' "$input" | jsonfilter -e '@.enabled' 2>/dev/null)
+	mode=$(printf '%s' "$input" | jsonfilter -e '@.mode' 2>/dev/null)
+	backend=$(printf '%s' "$input" | jsonfilter -e '@.fw_backend' 2>/dev/null)
+	nss_flush=$(printf '%s' "$input" | jsonfilter -e '@.nss_flush' 2>/dev/null)
+	log_level=$(printf '%s' "$input" | jsonfilter -e '@.log_level' 2>/dev/null)
+
+	[ -n "$mode" ] || mode=$(leigod_get_configured_mode)
+	[ -n "$backend" ] || backend=$(leigod_get_configured_backend "$mode")
+
+	case "$mode" in
+		tproxy|tun) ;;
+		*)
+			printf '{"code":1,"message":"Invalid mode; expected tproxy or tun"}\n'
+			return
+			;;
+	esac
+
+	[ "$mode" = "tun" ] && backend="iptables"
+	case "$backend" in
+		iptables|nftables) ;;
+		*)
+			printf '{"code":1,"message":"Invalid fw_backend; expected iptables or nftables"}\n'
+			return
+			;;
+	esac
+
+	local missing
+	missing=$(leigod_check_mode_ready "$mode" "$backend")
+	if [ -n "$missing" ]; then
+		printf '{"code":1,"message":"Target mode %s (%s) missing capabilities: %s"}\n' \
+			"$mode" "$backend" "$(leigod_json_escape "$missing")"
+		return
+	fi
+
+	local was_running=0
+	leigod_is_running && was_running=1
+	if [ "$was_running" -eq 1 ]; then
+		/etc/init.d/leigod stop >/dev/null 2>&1 || true
+	fi
+
+	[ "$enabled" = "false" ] || [ "$enabled" = "0" ] && uci set leigod.base.enabled='0' || uci set leigod.base.enabled='1'
+	[ "$nss_flush" = "false" ] || [ "$nss_flush" = "0" ] && uci set leigod.base.nss_flush='0' || uci set leigod.base.nss_flush='1'
+	case "$log_level" in
+		debug|info|warn|err) uci set leigod.base.log_level="$log_level" ;;
+	esac
+	uci commit leigod 2>/dev/null || true
+
+	if ! leigod_sync_mode_config "$mode" "$backend" 1; then
+		printf '{"code":1,"message":"Failed to synchronize configuration stores (check LAN IPv4)"}\n'
+		return
+	fi
+
+	if [ "$enabled" = "false" ] || [ "$enabled" = "0" ]; then
+		/etc/init.d/leigod disable >/dev/null 2>&1 || true
+	else
+		/etc/init.d/leigod enable >/dev/null 2>&1 || true
+		if [ "$was_running" -eq 1 ] && leigod_is_installed; then
+			/etc/init.d/leigod start >/dev/null 2>&1 || true
+		fi
+	fi
+
+	printf '{"code":0,"message":"Configuration saved and synchronized"}\n'
+}
+
+do_install_dep() {
+	local input pkg out code=0
+	input=$(cat)
+	pkg=$(printf '%s' "$input" | jsonfilter -e '@.pkg' 2>/dev/null)
+
+	# Allowlist only known user-space packages; never allow arbitrary shell injection or iptables-legacy.
+	case "$pkg" in
+		curl|libpcap1|conntrack|ip-full|iptables-nft|iptables-mod-tproxy|ipset|nftables-json|luci-app-upnp|miniupnpd-nftables)
+			;;
+		*)
+			printf '{"code":1,"message":"Package not permitted for runtime installation (kernel drivers should be built into firmware)"}\n'
+			return
+			;;
+	esac
+
+	if ! command -v apk >/dev/null 2>&1; then
+		printf '{"code":1,"message":"apk package manager not found"}\n'
+		return
+	fi
+
+	out=$(apk add "$pkg" 2>&1) || code=$?
+	printf '{"code":%d,"message":"%s"}\n' "$code" "$(leigod_json_escape "$out")"
+}
+
+do_install_core() {
+	local input offline skip_verify args="" out code=0
+	input=$(cat)
+	offline=$(printf '%s' "$input" | jsonfilter -e '@.offline_path' 2>/dev/null)
+	skip_verify=$(printf '%s' "$input" | jsonfilter -e '@.skip_verify' 2>/dev/null)
+
+	# Validate offline_path against path traversal or shell metacharacters
+	if [ -n "$offline" ]; then
+		case "$offline" in
+			/*)
+				case "$offline" in
+					*".."*|*";"*|*"|"*|*"&"*|*"$"*|*"\`"*)
+						printf '{"code":1,"message":"Invalid offline bundle path"}\n'
+						return
+						;;
+				esac
+				args="--offline $offline"
+				;;
+			*)
+				printf '{"code":1,"message":"Offline bundle path must be absolute"}\n'
+				return
+				;;
+		esac
+	fi
+
+	[ "$skip_verify" = "true" ] || [ "$skip_verify" = "1" ] && args="${args} --skip-verify"
+
+	# shellcheck disable=SC2086
+	out=$("${LEIGOD_LIB_DIR}/core-installer.sh" install $args 2>&1) || code=$?
+	if [ "$code" -eq 0 ]; then
+		/etc/init.d/leigod enable >/dev/null 2>&1 || true
+		/etc/init.d/leigod start >/dev/null 2>&1 || true
+	fi
+	printf '{"code":%d,"message":"%s"}\n' "$code" "$(leigod_json_escape "$(printf '%s\n' "$out" | tail -n 30)")"
+}
+
+do_uninstall_core() {
+	local out code=0
+	out=$("${LEIGOD_LIB_DIR}/core-installer.sh" uninstall 2>&1) || code=$?
+	printf '{"code":%d,"message":"%s"}\n' "$code" "$(leigod_json_escape "$(printf '%s\n' "$out" | tail -n 30)")"
+}
+
+do_clean_residual() {
+	if leigod_has_active_acceleration; then
+		printf '{"code":1,"message":"Active acceleration workers detected; stop acceleration before cleaning"}\n'
+		return
+	fi
+	leigod_clean_rules idle
+	printf '{"code":0,"message":"Residual ipsets, policy routes, and orphan tun interfaces cleaned"}\n'
+}
+
+do_get_logs() {
+	local input lines service_log="" sys_log=""
+	input=$(cat)
+	lines=$(printf '%s' "$input" | jsonfilter -e '@.lines' 2>/dev/null)
+	case "$lines" in
+		""|*[!0-9]*) lines=100 ;;
+	esac
+	[ "$lines" -le 0 ] && lines=100
+	[ "$lines" -gt 500 ] && lines=500
+
+	local f
+	for f in "$LEIGOD_WATCHDOG_LOG" "$LEIGOD_DAEMON_OUT" "$LEIGOD_INSTALL_LOG" /tmp/acc/log/acc_daemon.log; do
+		if [ -f "$f" ] && [ -s "$f" ]; then
+			service_log=$(tail -n "$lines" "$f" 2>/dev/null)
+			break
+		fi
+	done
+	[ -n "$service_log" ] || service_log="(No service log entries recorded yet)"
+
+	if command -v logread >/dev/null 2>&1; then
+		sys_log=$(logread 2>/dev/null | grep -iE 'leigod|acc-gw|GAMEACC|tproxy_table|tun_PC|tun_Phone' | tail -n "$lines")
+	fi
+	[ -n "$sys_log" ] || sys_log="(No matching syslog entries)"
+
+	printf '{"lines":%d,"service_log":"%s","syslog":"%s"}\n' \
+		"$lines" "$(leigod_json_escape "$service_log")" "$(leigod_json_escape "$sys_log")"
+}
+
+case "$1" in
+	list)
+		printf '{"get_status":{},"start":{},"stop":{},"restart":{},"get_config":{},"set_config":{"enabled":"Boolean","mode":"String","fw_backend":"String","nss_flush":"Boolean","log_level":"String"},"get_deps":{},"install_dep":{"pkg":"String"},"install_core":{"offline_path":"String","skip_verify":"Boolean"},"uninstall_core":{},"clean_residual":{},"get_logs":{"lines":"Number"}}\n'
+		;;
+	call)
+		case "$2" in
+			get_status)     do_get_status ;;
+			start)          do_start ;;
+			stop)           do_stop ;;
+			restart)        do_restart ;;
+			get_config)     do_get_config ;;
+			set_config)     do_set_config ;;
+			get_deps)       leigod_deps_report_json ;;
+			install_dep)    do_install_dep ;;
+			install_core)   do_install_core ;;
+			uninstall_core) do_uninstall_core ;;
+			clean_residual) do_clean_residual ;;
+			get_logs)       do_get_logs ;;
+			*)
+				printf '{"code":1,"message":"Unknown method: %s"}\n' "$2"
+				exit 1
+				;;
+		esac
+		;;
+	*)
+		exit 1
+		;;
+esac

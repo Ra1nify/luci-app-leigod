@@ -1,0 +1,205 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: zh_Hans\n"
+
+msgid "Leigod Accelerator"
+msgstr "雷神加速器"
+
+msgid "Overview"
+msgstr "总览"
+
+msgid "Settings"
+msgstr "设置"
+
+msgid "Dependencies"
+msgstr "依赖与驱动"
+
+msgid "Logs"
+msgstr "日志"
+
+msgid "OpenWrt 25.12 (APK / fw4) manager for the Leigod router acceleration engine."
+msgstr "面向 OpenWrt 25.12 (APK / fw4) 的雷神路由器加速引擎管理插件。"
+
+msgid "Runtime Status"
+msgstr "运行状态"
+
+msgid "Core Binary"
+msgstr "加速核心"
+
+msgid "Installed"
+msgstr "已安装"
+
+msgid "Not installed"
+msgstr "未安装"
+
+msgid "Daemon Status"
+msgstr "守护进程状态"
+
+msgid "Running"
+msgstr "运行中"
+
+msgid "Stopped"
+msgstr "已停止"
+
+msgid "Watchdog Supervisor"
+msgstr "看门狗监督"
+
+msgid "Active"
+msgstr "运行中"
+
+msgid "Web Control Process (TCP 5588)"
+msgstr "Web 控制进程 (TCP 5588)"
+
+msgid "Listening"
+msgstr "监听中"
+
+msgid "Inactive"
+msgstr "未运行"
+
+msgid "Acceleration Mode"
+msgstr "加速模式"
+
+msgid "LAN IPv4 / Active Devices"
+msgstr "LAN IPv4 / 活跃设备"
+
+msgid "devices"
+msgstr "台设备"
+
+msgid "workers"
+msgstr "个工作进程"
+
+msgid "Qualcomm NSS (ecm)"
+msgstr "高通 NSS (ecm)"
+
+msgid "Loaded (conntrack flush active)"
+msgstr "已加载（加速启动时自动清理 conntrack）"
+
+msgid "Not loaded"
+msgstr "未加载"
+
+msgid "Nikki / Mihomo Coexistence"
+msgstr "Nikki / Mihomo 共存"
+
+msgid "Not detected"
+msgstr "未检测到"
+
+msgid "Bypass configured"
+msgstr "绕行标记已配置"
+
+msgid "Add"
+msgstr "请添加"
+
+msgid "to Nikki bypass_fwmark"
+msgstr "到 Nikki 的 bypass_fwmark"
+
+msgid "Start"
+msgstr "启动"
+
+msgid "Stop"
+msgstr "停止"
+
+msgid "Restart"
+msgstr "重启"
+
+msgid "Clean Residual Rules"
+msgstr "清理残留规则"
+
+msgid "Core Binary Management"
+msgstr "核心二进制管理"
+
+msgid "Downloads only the proprietary acc-gw binary and ipdatacloud_country.xdb from official CDN with SHA-256 verification, or installs from a local offline bundle."
+msgstr "仅从官方 CDN 拉取闭源 acc-gw 核心与 ipdatacloud_country.xdb（校验 SHA-256），或从本地离线包安装。"
+
+msgid "Offline bundle path:"
+msgstr "离线包路径："
+
+msgid "optional"
+msgstr "可选"
+
+msgid "Skip SHA-256 verification"
+msgstr "跳过 SHA-256 校验"
+
+msgid "Install / Reinstall Core"
+msgstr "安装 / 重装核心"
+
+msgid "Uninstall Core"
+msgstr "卸载核心"
+
+msgid "Accelerator Settings"
+msgstr "加速器设置"
+
+msgid "Enable on Boot"
+msgstr "开机自启"
+
+msgid "TPROXY Firewall Backend"
+msgstr "TPROXY 防火墙后端"
+
+msgid "NSS Conntrack Flush"
+msgstr "NSS 连接追踪清理"
+
+msgid "Log Level"
+msgstr "日志级别"
+
+msgid "Save & Apply"
+msgstr "保存并应用"
+
+msgid "Target mode capabilities satisfied"
+msgstr "目标模式所需驱动与工具已就绪"
+
+msgid "Missing capabilities"
+msgstr "缺少依赖项"
+
+msgid "Dependencies & Kernel Drivers"
+msgstr "依赖与内核驱动"
+
+msgid "Mode Readiness Summary"
+msgstr "模式就绪状态"
+
+msgid "Component"
+msgstr "组件"
+
+msgid "Package"
+msgstr "包名"
+
+msgid "Status"
+msgstr "状态"
+
+msgid "Purpose"
+msgstr "用途"
+
+msgid "Action"
+msgstr "操作"
+
+msgid "Available"
+msgstr "可用"
+
+msgid "Missing"
+msgstr "缺失"
+
+msgid "Ready"
+msgstr "已就绪"
+
+msgid "Install"
+msgstr "安装"
+
+msgid "Firmware build-time"
+msgstr "固件构建期编入"
+
+msgid "Accelerator Logs"
+msgstr "加速器日志"
+
+msgid "Lines:"
+msgstr "行数："
+
+msgid "Filter keyword..."
+msgstr "关键字过滤..."
+
+msgid "Refresh"
+msgstr "刷新"
+
+msgid "Watchdog & Core Output"
+msgstr "看门狗与核心日志"
+
+msgid "Filtered System Log (logread)"
+msgstr "过滤后的系统日志 (logread)"
