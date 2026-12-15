@@ -7,7 +7,15 @@
 					"get_status",
 					"get_config",
 					"get_deps",
-					"get_logs"
+					"get_logs",
+					"account_status",
+					"ping_accounts",
+					"search_games",
+					"line_list",
+					"ping_lines",
+					"lan_devices",
+					"get_presets",
+					"tunnel_info"
 				]
 			},
 			"uci": [ "leigod" ]
@@ -20,9 +28,27 @@
 					"restart",
 					"set_config",
 					"install_dep",
-					"install_core",
-					"uninstall_core",
-					"clean_residual"
+					"clean_residual",
+					"qr_create",
+					"qr_poll",
+					"login_password",
+					"sms_send",
+					"login_sms",
+					"switch_account",
+					"delete_account",
+					"pause_time",
+					"resume_time",
+					"sync_games",
+					"set_control_mode",
+					"set_core_engine",
+					"save_game_preset",
+					"delete_game_preset",
+					"activate_game_preset",
+					"save_device_preset",
+					"delete_device_preset",
+					"activate_device_preset",
+					"start_acc",
+					"stop_acc"
 				]
 			},
 			"uci": [ "leigod" ]

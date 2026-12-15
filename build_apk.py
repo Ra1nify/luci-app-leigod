@@ -17,14 +17,18 @@ import gzip
 import hashlib
 import io
 import os
+import shutil
+import struct
+import subprocess
 import sys
 import tarfile
 import time
 import urllib.request
 
-TEXT_EXTENSIONS = {".sh", ".js", ".json", ".po", ".ini", ".sha256", ".txt", ".md"}
-TEXT_BASENAMES = {"leigod", "99-leigod", "luci.leigod"}
+TEXT_EXTENSIONS = {".sh", ".js", ".json", ".po", ".ini", ".sha256", ".txt", ".md", ".uc"}
+TEXT_BASENAMES = {"leigod", "99-leigod", "luci.leigod", "99-luci-app-leigod"}
 DEFAULT_CDN_BASE = "http://119.3.40.126/router_plugin_new"
+DEFAULT_SIGN_KEY = os.path.join("dev", "leigod-apk.rsa")
 
 
 def parse_makefile(path: str) -> dict:
@@ -58,6 +62,116 @@ def parse_manifest(path: str) -> dict:
             if len(parts) >= 2:
                 hashes[parts[1]] = parts[0]
     return hashes
+
+
+def _sfh_hash(data: bytes) -> int:
+    """Paul Hsieh SuperFastHash (exact match to OpenWrt LuCI po2lmo.c)."""
+    length = len(data)
+    if length == 0:
+        return 0
+    h = length & 0xFFFFFFFF
+    rem = length & 3
+    n = length >> 2
+    idx = 0
+    for _ in range(n):
+        lo = data[idx] | (data[idx + 1] << 8)
+        hi = data[idx + 2] | (data[idx + 3] << 8)
+        idx += 4
+        h = (h + lo) & 0xFFFFFFFF
+        tmp = ((hi << 11) ^ h) & 0xFFFFFFFF
+        h = ((h << 16) ^ tmp) & 0xFFFFFFFF
+        h = (h + (h >> 11)) & 0xFFFFFFFF
+
+    if rem == 3:
+        lo = data[idx] | (data[idx + 1] << 8)
+        h = (h + lo) & 0xFFFFFFFF
+        h = (h ^ ((h << 16) & 0xFFFFFFFF)) & 0xFFFFFFFF
+        h = (h ^ ((data[idx + 2] << 18) & 0xFFFFFFFF)) & 0xFFFFFFFF
+        h = (h + (h >> 11)) & 0xFFFFFFFF
+    elif rem == 2:
+        lo = data[idx] | (data[idx + 1] << 8)
+        h = (h + lo) & 0xFFFFFFFF
+        h = (h ^ ((h << 11) & 0xFFFFFFFF)) & 0xFFFFFFFF
+        h = (h + (h >> 17)) & 0xFFFFFFFF
+    elif rem == 1:
+        h = (h + data[idx]) & 0xFFFFFFFF
+        h = (h ^ ((h << 10) & 0xFFFFFFFF)) & 0xFFFFFFFF
+        h = (h + (h >> 1)) & 0xFFFFFFFF
+
+    h = (h ^ ((h << 3) & 0xFFFFFFFF)) & 0xFFFFFFFF
+    h = (h + (h >> 5)) & 0xFFFFFFFF
+    h = (h ^ ((h << 4) & 0xFFFFFFFF)) & 0xFFFFFFFF
+    h = (h + (h >> 17)) & 0xFFFFFFFF
+    h = (h ^ ((h << 25) & 0xFFFFFFFF)) & 0xFFFFFFFF
+    h = (h + (h >> 6)) & 0xFFFFFFFF
+    return h
+
+
+def compile_po_to_lmo(po_bytes: bytes) -> bytes:
+    """Compile gettext .po text into OpenWrt LuCI binary .lmo format."""
+    def unescape(s: str) -> str:
+        return (
+            s.replace(r"\\", "\x00")
+            .replace(r'\"', '"')
+            .replace(r"\n", "\n")
+            .replace(r"\t", "\t")
+            .replace("\x00", "\\")
+        )
+
+    pairs = []
+    cur_id = None
+    cur_str = None
+    state = None
+
+    def flush():
+        if cur_id and cur_str:
+            pairs.append((cur_id, cur_str))
+
+    for raw_line in po_bytes.decode("utf-8", errors="replace").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("msgid "):
+            flush()
+            cur_id = unescape(line[6:].strip()[1:-1])
+            cur_str = None
+            state = "id"
+        elif line.startswith("msgstr "):
+            cur_str = unescape(line[7:].strip()[1:-1])
+            state = "str"
+        elif line.startswith('"') and line.endswith('"'):
+            part = unescape(line[1:-1])
+            if state == "id" and cur_id is not None:
+                cur_id += part
+            elif state == "str" and cur_str is not None:
+                cur_str += part
+    flush()
+
+    payload = bytearray()
+    index = []
+    seen_keys = set()
+    for msgid, msgstr in pairs:
+        k_bytes = msgid.encode("utf-8")
+        v_bytes = msgstr.encode("utf-8")
+        key_id = _sfh_hash(k_bytes)
+        if key_id in seen_keys:
+            continue
+        seen_keys.add(key_id)
+        val_id = _sfh_hash(v_bytes)
+        offset = len(payload)
+        payload.extend(v_bytes)
+        pad = (-len(v_bytes)) & 3
+        if pad:
+            payload.extend(b"\x00" * pad)
+        index.append((key_id, val_id, offset, len(v_bytes)))
+
+    index.sort(key=lambda x: x[0])
+    index_offset = len(payload)
+    out = bytearray(payload)
+    for key_id, val_id, offset, vlen in index:
+        out.extend(struct.pack(">IIII", key_id, val_id, offset, vlen))
+    out.extend(struct.pack(">I", index_offset))
+    return bytes(out)
 
 
 def read_normalized(disk_path: str) -> bytes:
@@ -151,16 +265,24 @@ def collect_luci_package_inputs(src_root: str) -> tuple:
     pkg_desc = meta.get("LUCI_TITLE", "LuCI support for Leigod Accelerator (OpenWrt 25.12 / fw4)")
     pkg_license = meta.get("PKG_LICENSE", "Apache-2.0")
 
-    raw_deps = meta.get("LUCI_DEPENDS", "+luci-base +rpcd +curl +libpcap1 +ip-full +conntrack")
+    raw_deps = meta.get("LUCI_DEPENDS", "+luci-base +rpcd +curl +libpcap +ip-full +conntrack")
     deps = []
     for d in raw_deps.split():
         d = d.lstrip("+").strip()
-        if d and d not in deps:
+        if not d or d == "\\" or ":" in d:
+            continue
+        # OpenWrt Buildroot names the Kconfig package 'libpcap', while ABI_VERSION:=1
+        # emits runtime APK/IPK package name 'libpcap1'.
+        if d == "libpcap":
+            d = "libpcap1"
+        if d not in deps:
             deps.append(d)
 
     file_map = [
         ("www/luci-static/resources/leigod/icons.js", "htdocs/luci-static/resources/leigod/icons.js", 0o644),
         ("www/luci-static/resources/view/leigod/overview.js", "htdocs/luci-static/resources/view/leigod/overview.js", 0o644),
+        ("www/luci-static/resources/view/leigod/mode.js", "htdocs/luci-static/resources/view/leigod/mode.js", 0o644),
+        ("www/luci-static/resources/view/leigod/devices.js", "htdocs/luci-static/resources/view/leigod/devices.js", 0o644),
         ("www/luci-static/resources/view/leigod/settings.js", "htdocs/luci-static/resources/view/leigod/settings.js", 0o644),
         ("www/luci-static/resources/view/leigod/deps.js", "htdocs/luci-static/resources/view/leigod/deps.js", 0o644),
         ("www/luci-static/resources/view/leigod/logs.js", "htdocs/luci-static/resources/view/leigod/logs.js", 0o644),
@@ -171,10 +293,14 @@ def collect_luci_package_inputs(src_root: str) -> tuple:
         ("usr/lib/leigod/common.sh", "root/usr/lib/leigod/common.sh", 0o644),
         ("usr/lib/leigod/deps-check.sh", "root/usr/lib/leigod/deps-check.sh", 0o644),
         ("usr/lib/leigod/watchdog.sh", "root/usr/lib/leigod/watchdog.sh", 0o755),
+        ("usr/lib/leigod/oss.sh", "root/usr/lib/leigod/oss.sh", 0o755),
         ("usr/lib/leigod/core-installer.sh", "root/usr/lib/leigod/core-installer.sh", 0o755),
+        ("usr/lib/leigod/client.uc", "root/usr/lib/leigod/client.uc", 0o755),
         ("etc/init.d/leigod", "root/etc/init.d/leigod", 0o755),
         ("etc/hotplug.d/firewall/99-leigod", "root/etc/hotplug.d/firewall/99-leigod", 0o644),
+        ("etc/uci-defaults/99-luci-app-leigod", "root/etc/uci-defaults/99-luci-app-leigod", 0o755),
         ("etc/config/leigod", "root/etc/config/leigod", 0o644),
+        ("lib/upgrade/keep.d/luci-app-leigod", "root/lib/upgrade/keep.d/luci-app-leigod", 0o644),
         ("usr/share/luci/i18n/luci-app-leigod.en.po", "po/en/luci-app-leigod.po", 0o644),
         ("usr/share/luci/i18n/luci-app-leigod.zh_Hans.po", "po/zh_Hans/luci-app-leigod.po", 0o644),
     ]
@@ -186,11 +312,31 @@ def collect_luci_package_inputs(src_root: str) -> tuple:
             raise FileNotFoundError(f"Required package file missing: {disk_path}")
         entries.append((arcname, read_normalized(disk_path), mode))
 
+    # Compile zh_Hans and en .po into OpenWrt LuCI binary .lmo for zh-CN + en-US GUI support
+    for lmo_name, po_rel in (
+        ("usr/lib/lua/luci/i18n/leigod.zh-cn.lmo", "po/zh_Hans/luci-app-leigod.po"),
+        ("usr/lib/lua/luci/i18n/leigod.en.lmo", "po/en/luci-app-leigod.po"),
+    ):
+        po_path = os.path.join(src_root, po_rel)
+        if os.path.isfile(po_path):
+            lmo_bytes = compile_po_to_lmo(read_normalized(po_path))
+            entries.append((lmo_name, lmo_bytes, 0o644))
+
     post_install = (
         "#!/bin/sh\n"
         "[ -n \"${IPKG_INSTROOT}\" ] && exit 0\n"
         "chmod 0755 /etc/init.d/leigod /usr/libexec/rpcd/luci.leigod "
-        "/usr/lib/leigod/watchdog.sh /usr/lib/leigod/core-installer.sh 2>/dev/null || true\n"
+        "/usr/lib/leigod/watchdog.sh /usr/lib/leigod/oss.sh /usr/lib/leigod/core-installer.sh /usr/lib/leigod/client.uc 2>/dev/null || true\n"
+        "ln -sf /tmp/leigod_qr.jpg /www/luci-static/resources/leigod/qr.jpg 2>/dev/null || true\n"
+        "rm -f /www/luci-static/resources/view/leigod/control.js /usr/lib/leigod/revanced.sh /usr/lib/leigod/leigod-rv-bridge 2>/dev/null || true\n"
+        "if command -v uci >/dev/null 2>&1; then\n"
+        "    cm=$(uci -q get leigod.base.control_mode 2>/dev/null || true)\n"
+        "    case \"$cm\" in\n"
+        "        revanced) uci set leigod.base.control_mode='emulate'; uci set leigod.base.core_engine='oss'; uci commit leigod 2>/dev/null || true ;;\n"
+        "        pc_luci) uci set leigod.base.control_mode='emulate'; uci commit leigod 2>/dev/null || true ;;\n"
+        "        mobile_app|\"\") uci set leigod.base.control_mode='companion'; uci commit leigod 2>/dev/null || true ;;\n"
+        "    esac\n"
+        "fi\n"
         "if [ -f /usr/lib/leigod/common.sh ]; then\n"
         "    . /usr/lib/leigod/common.sh\n"
         "    leigod_disable_legacy_procd_acc\n"
@@ -201,9 +347,15 @@ def collect_luci_package_inputs(src_root: str) -> tuple:
         "rm -f /tmp/luci-indexcache.* 2>/dev/null || true\n"
         "rm -rf /tmp/luci-modulecache/ 2>/dev/null || true\n"
         "if [ -x /etc/init.d/rpcd ]; then\n"
-        "    /etc/init.d/rpcd reload 2>/dev/null || killall -HUP rpcd 2>/dev/null || true\n"
+        "    /etc/init.d/rpcd restart 2>/dev/null || /etc/init.d/rpcd reload 2>/dev/null || killall -HUP rpcd 2>/dev/null || true\n"
         "else\n"
         "    killall -HUP rpcd 2>/dev/null || true\n"
+        "fi\n"
+        "if command -v ubus >/dev/null 2>&1 && command -v jsonfilter >/dev/null 2>&1; then\n"
+        "    for sid in $(ubus call session list 2>/dev/null | jsonfilter -e '@[*].ubus_rpc_session' 2>/dev/null); do\n"
+        "        [ \"$sid\" = \"00000000000000000000000000000000\" ] && continue\n"
+        "        ubus call session grant \"{\\\"ubus_rpc_session\\\":\\\"$sid\\\",\\\"scope\\\":\\\"ubus\\\",\\\"objects\\\":[[\\\"luci.leigod\\\",\\\"*\\\"]]}\" >/dev/null 2>&1 || true\n"
+        "    done\n"
         "fi\n"
         "exit 0\n"
     ).encode("utf-8")
@@ -221,7 +373,47 @@ def collect_luci_package_inputs(src_root: str) -> tuple:
     return pkg_name, pkg_desc, pkg_license, deps, entries, post_install, pre_deinstall
 
 
-def build_luci_apk(src_root: str, version: str, release: str, out_dir: str, build_date: int) -> str:
+def resolve_sign_key(src_root: str, sign_key_arg: str, no_sign: bool) -> str:
+    if no_sign:
+        return ""
+    cand = sign_key_arg.strip() if sign_key_arg else os.path.join(src_root, DEFAULT_SIGN_KEY)
+    if cand and os.path.isfile(cand):
+        return cand
+    return ""
+
+
+def make_apk_signature_gz(ctrl_gz: bytes, key_path: str) -> tuple:
+    """Create APK v2 RSA-SHA256 signature tar.gz segment signing ctrl_gz."""
+    openssl_bin = shutil.which("openssl")
+    if not openssl_bin:
+        raise RuntimeError("Signing key found but 'openssl' executable is not on PATH")
+    key_base = os.path.basename(key_path)
+    pub_name = key_base if key_base.endswith(".pub") else (key_base + ".pub")
+    sig_member = f".SIGN.RSA256.{pub_name}"
+
+    proc = subprocess.run(
+        [openssl_bin, "dgst", "-sha256", "-sign", key_path],
+        input=ctrl_gz,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=False,
+    )
+    if proc.returncode != 0 or not proc.stdout:
+        err = proc.stderr.decode("utf-8", errors="replace").strip()
+        raise RuntimeError(f"openssl signing failed: {err}")
+
+    sig_gz = make_control_gz([(sig_member, proc.stdout, 0o644)], mtime=0)
+    return sig_gz, pub_name
+
+
+def build_luci_apk(
+    src_root: str,
+    version: str,
+    release: str,
+    out_dir: str,
+    build_date: int,
+    sign_key: str = "",
+) -> str:
     pkg_name, pkg_desc, pkg_license, deps, entries, post_install, pre_deinstall = collect_luci_package_inputs(src_root)
     rel_num = int(release) - 1 if release.isdigit() and int(release) > 0 else 0
     pkg_ver = f"{version}-r{rel_num}" if "-r" not in version else version
@@ -252,17 +444,25 @@ def build_luci_apk(src_root: str, version: str, release: str, out_dir: str, buil
         mtime=0,
     )
 
+    sig_gz = b""
+    pub_name = ""
+    if sign_key:
+        sig_gz, pub_name = make_apk_signature_gz(ctrl_gz, sign_key)
+
     os.makedirs(out_dir, exist_ok=True)
     out_path = os.path.join(out_dir, f"{pkg_name}_{version}_noarch.apk")
+    payload = sig_gz + ctrl_gz + data_gz
     with open(out_path, "wb") as fh:
-        fh.write(ctrl_gz)
-        fh.write(data_gz)
+        fh.write(payload)
 
+    if sig_gz:
+        gzip.decompress(sig_gz)
     gzip.decompress(ctrl_gz)
     gzip.decompress(data_gz)
-    apk_sha256 = hashlib.sha256(ctrl_gz + data_gz).hexdigest()
+    apk_sha256 = hashlib.sha256(payload).hexdigest()
 
     print(f"[OK] Built {out_path}")
+    print(f"     Signed  : {'YES (RSA256: ' + pub_name + ')' if sig_gz else 'NO (unsigned / unauth)'}")
     print(f"     Files   : {len(entries)} (installed {installed_size} bytes)")
     print(f"     DataSHA : {data_sha256}")
     print(f"     APK SHA : {apk_sha256}")
@@ -301,7 +501,7 @@ def build_luci_ipk(src_root: str, version: str, release: str, out_dir: str) -> s
         f"Description: {pkg_desc}\n"
     ).encode("utf-8")
 
-    conffiles = b"/etc/config/leigod\n"
+    conffiles = b"/etc/config/leigod\n/etc/leigod/session.json\n/etc/leigod/cn_ip.nft\n"
     ctrl_gz = _make_standard_tar_gz(
         [
             ("./control", control_text, 0o644),
@@ -441,13 +641,16 @@ def main():
     parser.add_argument("--build-core-apk", action="store_true", help="Also build local-only proprietary core APK")
     parser.add_argument("--core-arch", default="arm64", choices=["arm64", "amd64", "arm", "mipsel"])
     parser.add_argument("--offline-bundle", default="", help="Path to local acc-bundle-<arch>.tar.gz")
+    parser.add_argument("--sign-key", default="", help="RSA private key PEM for APK signing (auto-detects dev/leigod-apk.rsa)")
+    parser.add_argument("--no-sign", action="store_true", help="Force building unsigned APK even if dev/leigod-apk.rsa exists")
     args = parser.parse_args()
 
     build_date = int(os.environ.get("SOURCE_DATE_EPOCH", str(int(time.time()))))
     out_dir = os.path.join(src_root, args.output)
+    sign_key = resolve_sign_key(src_root, args.sign_key, args.no_sign)
 
     if args.format in ("apk", "both"):
-        build_luci_apk(src_root, args.version, args.release, out_dir, build_date)
+        build_luci_apk(src_root, args.version, args.release, out_dir, build_date, sign_key=sign_key)
     if args.format in ("ipk", "both"):
         build_luci_ipk(src_root, args.version, args.release, out_dir)
     if args.build_core_apk:

@@ -1,0 +1,103 @@
+name: Build & Release LuCI App
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        required: false
+        default: ""
+        description: "Version string when triggered manually (e.g. v2.1.4; defaults to v<Makefile PKG_VERSION>)"
+        type: string
+      publish_release:
+        required: false
+        default: false
+        description: "Publish GitHub Release after successful build"
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Resolve Version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VER: ${{ inputs.version }}
+        run: |
+          MK_VER=$(awk -F':=' '/^PKG_VERSION/{print $2}' Makefile | tr -d '[:space:]')
+          if [ "$EVENT_NAME" = "push" ]; then
+            RAW_VER="$REF_NAME"
+          elif [ -n "$INPUT_VER" ]; then
+            RAW_VER="$INPUT_VER"
+          else
+            RAW_VER="$MK_VER"
+          fi
+          PKG_VER="${RAW_VER#v}"
+          case "$PKG_VER" in
+            [0-9]*) ;;
+            *)
+              echo "::error::Invalid version string: '$RAW_VER' (expected vX.Y.Z or X.Y.Z)"
+              exit 1
+              ;;
+          esac
+          TAG_VER="v${PKG_VER}"
+          echo "PKG_VERSION=$PKG_VER" >> "$GITHUB_ENV"
+          echo "TAG_VER=$TAG_VER" >> "$GITHUB_ENV"
+          echo "Resolved build version: PKG_VERSION=$PKG_VER TAG_VER=$TAG_VER"
+
+      - name: Prepare APK Signing Key (Optional)
+        env:
+          APK_SIGN_KEY: ${{ secrets.APK_SIGN_KEY }}
+        run: |
+          if [ -n "$APK_SIGN_KEY" ]; then
+            mkdir -p dev
+            printf '%s\n' "$APK_SIGN_KEY" > dev/leigod-apk.rsa
+            chmod 600 dev/leigod-apk.rsa
+            openssl rsa -in dev/leigod-apk.rsa -pubout -out dist_pub.tmp 2>/dev/null || true
+            echo "HAS_SIGN_KEY=true" >> "$GITHUB_ENV"
+          else
+            echo "HAS_SIGN_KEY=false" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build Pure noarch APK & IPK
+        run: |
+          python3 build_apk.py --format both --version "${PKG_VERSION}"
+          if [ "$HAS_SIGN_KEY" = "true" ] && [ -s dist_pub.tmp ]; then
+            mv dist_pub.tmp dist/leigod-apk.rsa.pub
+          fi
+          rm -f dev/leigod-apk.rsa dist_pub.tmp
+          (cd dist && sha256sum luci-app-leigod* > SHA256SUMS)
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: luci-app-leigod-${{ env.TAG_VER }}
+          path: |
+            dist/luci-app-leigod*
+            dist/SHA256SUMS
+            dist/leigod-apk.rsa.pub
+
+      - name: Publish GitHub Release
+        if: ${{ github.event_name == 'push' || inputs.publish_release }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG_VER }}
+          files: |
+            dist/luci-app-leigod*
+            dist/SHA256SUMS
+            dist/leigod-apk.rsa.pub
+          fail_on_unmatched_files: false

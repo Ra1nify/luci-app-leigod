@@ -152,24 +152,40 @@ leigod_check_mode_ready() {
 	printf '%s' "$missing"
 }
 
-# Inspect Nikki/Mihomo coexistence status (without exposing device MACs or secrets).
-leigod_nikki_coexist_json() {
-	local present="false" tun_mark="" bypass="" mode needed_mark ok="true"
+# Inspect Proxy coexistence status (Nikki/OpenClash/HomeProxy/Passwall/SSR+/dae).
+leigod_proxy_coexist_json() {
+	local present="false" engines="" tun_mark="" bypass="" mode needed_mark ok="true"
+	local nikki_present="false" nikki_ok="true"
 	mode=$(leigod_get_configured_mode)
 	[ "$mode" = "tproxy" ] && needed_mark="0x99" || needed_mark="0x102"
 
+	add_eng() {
+		[ -n "$engines" ] && engines="${engines},"
+		engines="${engines}\"$1\""
+	}
+
 	if [ -f /etc/config/nikki ]; then
 		present="true"
+		nikki_present="true"
+		add_eng "nikki"
 		tun_mark=$(uci -q get nikki.routing.tun_fw_mark 2>/dev/null)
 		bypass=$(uci -q get nikki.proxy.bypass_fwmark 2>/dev/null)
 		case " $bypass " in
-			*" $needed_mark "*) ok="true" ;;
-			*) ok="false" ;;
+			*" $needed_mark "*) nikki_ok="true" ;;
+			*) nikki_ok="false"; ok="false" ;;
 		esac
 	fi
+	[ -f /etc/config/openclash ] && { present="true"; add_eng "openclash"; }
+	[ -f /etc/config/homeproxy ] && { present="true"; add_eng "homeproxy"; }
+	[ -f /etc/config/passwall ] && { present="true"; add_eng "passwall"; }
+	[ -f /etc/config/passwall2 ] && { present="true"; add_eng "passwall2"; }
+	[ -f /etc/config/shadowsocksr ] && { present="true"; add_eng "shadowsocksr"; }
+	[ -f /etc/config/dae ] && { present="true"; add_eng "dae"; }
+	[ -f /etc/config/daed ] && { present="true"; add_eng "daed"; }
 
-	printf '{"present":%s,"tun_mark":"%s","bypass_fwmark":"%s","needed_mark":"%s","coexist_ok":%s}' \
-		"$present" "$(leigod_json_escape "$tun_mark")" "$(leigod_json_escape "$bypass")" "$needed_mark" "$ok"
+	printf '{"present":%s,"engines":[%s],"nikki_present":%s,"nikki_ok":%s,"tun_mark":"%s","bypass_fwmark":"%s","needed_mark":"%s","coexist_ok":%s}' \
+		"$present" "$engines" "$nikki_present" "$nikki_ok" \
+		"$(leigod_json_escape "$tun_mark")" "$(leigod_json_escape "$bypass")" "$needed_mark" "$ok"
 }
 
 _dep_entry() {
@@ -224,7 +240,7 @@ leigod_deps_report_json() {
 		"$(leigod_json_escape "$t1_miss")" \
 		"$(leigod_json_escape "$t2_miss")" \
 		"$(leigod_json_escape "$tun_miss")"
-	printf '"nikki":%s,' "$(leigod_nikki_coexist_json)"
+	printf '"proxy":%s,' "$(leigod_proxy_coexist_json)"
 	printf '"items":['
 	_dep_entry "curl" "curl" "userspace" "$b_curl" "true" "CDN download and API checks"
 	printf ','

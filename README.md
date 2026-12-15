@@ -4,7 +4,8 @@ OpenWrt 22.03–25.12 (`fw4` / `nftables`, `APK` and `opkg`) LuCI2 management ap
 
 ## Architecture
 
-- **Frontend**: Pure LuCI2 client-side JavaScript (`overview.js`, `settings.js`, `deps.js`, `logs.js`) with monochrome inline SVG icons; zero Lua / `luci-compat` dependency.
+- **Frontend**: Pure LuCI2 client-side JavaScript (`overview.js`, `control.js`, `settings.js`, `deps.js`, `logs.js`) with monochrome inline SVG icons and compiled `.lmo` Chinese translations; zero Lua / `luci-compat` dependency.
+- **Native PC-Mode Client & Mobile Coexistence (`/usr/lib/leigod/client.uc`)**: Pure OpenWrt `ucode` client implementing Windows-client QR login (`micro_qrcode`), timer pause/resume, 8,300+ PC game & server catalog search, line listing + router-side ICMP ping probe, 1-click quick-launch favorites, and seamless switching between **LuCI PC Direct Mode** and **Mobile Companion App Mode** while preserving both credential sets.
 - **Single Source of Truth Config Sync (`/usr/lib/leigod/common.sh`)**: Atomically synchronizes mode and firewall backend across `/etc/config/leigod`, `/etc/config/accelerator` (bootstrapped with official `release` schema without overwriting bind tokens), `/etc/config/acc_firewall.ini`, and `/tmp/acc/acc_core_conf.json`. Never writes the placeholder IP `10.20.30.40`.
 - **Single Watchdog (`/etc/init.d/leigod` -> `/usr/lib/leigod/watchdog.sh`)**: Disables the official `procd` `/etc/init.d/acc` shadow path, supervises `acc-gw.router.<arch>` and `acc_upgrade_monitor` via `/proc/*/cmdline`, handles crash-loop exponential backoff (up to 300s) with LAN-protecting rule cleanup, respects `/tmp/acc/upgrade_flag`, performs debounced idle residual cleanup (`target_*`/`direct_*` ipsets, policy rules `0x101..0x105`, tables `101..105`, orphan `tun_*`), and evicts pre-existing NSS/conntrack flows (`conntrack -D -s/-d <ip>`) when a client enters acceleration.
 - **fw4 Adaptation**: Runs strictly on `fw4`/`nftables` without `iptables-legacy`. Supports `TPROXY` via `iptables-nft` (default) or native `NftableMgr` (`backend=nftables`), plus optional `TUN` mode (forces `backend=iptables`). Automatically opens LAN `TCP 5588` / `UDP 6066` in UCI firewall and installs `/etc/hotplug.d/firewall/99-leigod` (30s debounce).
@@ -15,7 +16,7 @@ OpenWrt 22.03–25.12 (`fw4` / `nftables`, `APK` and `opkg`) LuCI2 management ap
 ### Layer 1: Hard APK Runtime Dependencies (vermagic-safe user-space)
 Declared in `Makefile` (`LUCI_DEPENDS`) and `build_apk.py` (`.PKGINFO`):
 ```
-luci-base rpcd curl libpcap1 ip-full conntrack
+luci-base rpcd curl libpcap1 ip-full conntrack ucode
 ```
 
 ### Layer 2: Firmware Build-Time Drivers (OpenWrt 25.12 `defconfig`)

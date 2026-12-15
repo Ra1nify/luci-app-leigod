@@ -11,6 +11,64 @@ var callGetStatus = rpc.declare({
 	expect: {}
 });
 
+var callAccountStatus = rpc.declare({
+	object: 'luci.leigod',
+	method: 'account_status',
+	expect: {}
+});
+
+var callGetPresets = rpc.declare({
+	object: 'luci.leigod',
+	method: 'get_presets',
+	expect: {}
+});
+
+var callActivateGamePreset = rpc.declare({
+	object: 'luci.leigod',
+	method: 'activate_game_preset',
+	params: ['id'],
+	expect: {}
+});
+
+var callActivateDevicePreset = rpc.declare({
+	object: 'luci.leigod',
+	method: 'activate_device_preset',
+	params: ['id'],
+	expect: {}
+});
+
+var callTunnelInfo = rpc.declare({
+	object: 'luci.leigod',
+	method: 'tunnel_info',
+	expect: {}
+});
+
+var callPauseTime = rpc.declare({
+	object: 'luci.leigod',
+	method: 'pause_time',
+	expect: {}
+});
+
+var callResumeTime = rpc.declare({
+	object: 'luci.leigod',
+	method: 'resume_time',
+	expect: {}
+});
+
+var callStartAcc = rpc.declare({
+	object: 'luci.leigod',
+	method: 'start_acc',
+	params: ['game_preset_id', 'device_preset_id', 'game_id', 'game_title', 'area_id', 'area_title', 'line_id', 'line_title', 'auto_pause'],
+	expect: {}
+});
+
+var callStopAcc = rpc.declare({
+	object: 'luci.leigod',
+	method: 'stop_acc',
+	params: ['auto_pause'],
+	expect: {}
+});
+
 var callStart = rpc.declare({
 	object: 'luci.leigod',
 	method: 'start',
@@ -29,94 +87,512 @@ var callRestart = rpc.declare({
 	expect: {}
 });
 
-var callCleanResidual = rpc.declare({
-	object: 'luci.leigod',
-	method: 'clean_residual',
-	expect: {}
-});
-
-var callInstallCore = rpc.declare({
-	object: 'luci.leigod',
-	method: 'install_core',
-	params: ['offline_path', 'skip_verify'],
-	expect: {}
-});
-
-var callUninstallCore = rpc.declare({
-	object: 'luci.leigod',
-	method: 'uninstall_core',
-	expect: {}
-});
-
-function actionBtn(iconName, label, cls, handler) {
-	return E('button', {
-		'class': 'cbi-button ' + cls,
-		'style': 'display:inline-flex;align-items:center;gap:6px;',
-		'click': handler
-	}, [
-		icons.render(iconName, 14),
-		E('span', {}, label)
-	]);
+function fmtBytes(n) {
+	n = Number(n) || 0;
+	if (n < 1024) return n + ' B';
+	if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+	return (n / 1048576).toFixed(2) + ' MB';
 }
 
-function row(label, valueNode) {
-	return E('tr', { 'class': 'tr' }, [
-		E('td', { 'class': 'td', 'style': 'width:34%;font-weight:600;' }, label),
-		E('td', { 'class': 'td' }, valueNode)
-	]);
+function normMode(cm) {
+	if (cm === 'emulate' || cm === 'revanced') return 'emulate';
+	return 'companion';
+}
+
+function isPcControlMode(cm) {
+	return normMode(cm) === 'emulate';
+}
+
+function isOssCore(st) {
+	return normMode(st && st.control_mode) === 'emulate' && st && st.core_engine === 'oss';
+}
+
+function modeDisplayName(cm) {
+	return normMode(cm) === 'emulate' ? _('Emulate Mode') : _('@Deprecated Companion Mode');
 }
 
 return view.extend({
 	load: function() {
-		return callGetStatus();
+		return callGetStatus().catch(function() { return {}; }).then(function(st) {
+			var isPc = isPcControlMode(st && st.control_mode);
+			return Promise.all([
+				Promise.resolve(st || {}),
+				callTunnelInfo().catch(function() { return {}; }),
+				isPc
+					? callAccountStatus().catch(function() { return {}; })
+					: callGetPresets().catch(function() { return {}; })
+			]);
+		});
 	},
 
-	_renderStatusTable: function(st) {
-		var nikki = st.nikki || {};
-		var modeDrift = st.running && st.mode !== st.running_mode;
-		var modeText = (st.mode || 'tproxy').toUpperCase() + ' (' + (st.fw_backend || 'iptables') + ')';
-		if (modeDrift)
-			modeText += ' / ' + _('running') + ': ' + st.running_mode;
+	_isAccActive: function(st, acc, tunnel) {
+		var isEmulate = isPcControlMode(st && st.control_mode);
+		if (isEmulate && acc && acc.pause_status === 1) return false;
+		if (tunnel && tunnel.active) return true;
+		if (acc && acc.active_acc && acc.active_acc.active) return true;
+		if (st && (st.active_devices || 0) > 0) return true;
+		return false;
+	},
 
-		var nikkiNode;
-		if (!nikki.present) {
-			nikkiNode = E('span', { 'style': 'opacity:0.75;' }, _('Not detected'));
-		} else if (nikki.coexist_ok) {
-			nikkiNode = icons.badge(true, _('Bypass configured') + ' (' + nikki.needed_mark + ')');
-		} else {
-			nikkiNode = icons.badge(false, _('Add') + ' ' + nikki.needed_mark + ' ' + _('to Nikki bypass_fwmark'), true);
+	_renderProxyNode: function(st) {
+		var p = st.proxy || {};
+		if (!p.present) {
+			return E('span', { 'style': 'opacity:0.75;' }, _('Not detected'));
 		}
 
-		return E('table', { 'class': 'table' }, [
-			row(_('Core Binary'), st.installed
-				? icons.badge(true, _('Installed') + ' (v' + (st.version || 'unknown') + ')')
-				: icons.badge(false, _('Not installed'))),
-			row(_('Daemon Status'), st.running
-				? icons.badge(true, _('Running') + (st.uptime ? ' - ' + st.uptime : ''))
-				: icons.badge(false, _('Stopped'))),
-			row(_('Watchdog Supervisor'), st.watchdog_running
-				? icons.badge(true, _('Active'))
-				: icons.badge(false, _('Stopped'), true)),
-			row(_('Web Control Process (TCP 5588)'), st.web_running
-				? icons.badge(true, _('Listening'))
-				: icons.badge(false, _('Inactive'), true)),
-			row(_('Acceleration Mode'), modeDrift
-				? icons.badge(false, modeText, true)
-				: E('span', {}, modeText)),
-			row(_('LAN IPv4 / Active Devices'), E('span', {}, (st.lan_ip || '-') + '  |  ' +
-				String(st.active_devices || 0) + ' ' + _('devices') + ' / ' +
-				String(st.worker_count || 0) + ' ' + _('workers'))),
-			row(_('Qualcomm NSS (ecm)'), st.nss_active
-				? icons.badge(true, _('Loaded (conntrack flush active)'))
-				: E('span', { 'style': 'opacity:0.75;' }, _('Not loaded'))),
-			row(_('Nikki / Mihomo Coexistence'), nikkiNode)
+		var engines = p.engines || [];
+		var mark = p.needed_mark || '0x99';
+
+		if (p.nikki_present && !p.nikki_ok) {
+			return icons.badge(false, _('Missing mark:') + ' ' + mark + ' (Nikki)', true);
+		}
+
+		var others = engines.filter(function(name) { return name !== 'nikki'; });
+		if (others.length === 0 && p.nikki_present && p.nikki_ok) {
+			return icons.badge(true, _('Bypass configured') + ' (Nikki: ' + mark + ')');
+		}
+
+		var label = engines.join(', ');
+		if (others.length > 0) {
+			return icons.badge(true, _('Detected:') + ' ' + label + ' (' + _('ACL bypass') + ')', true);
+		}
+		return icons.badge(true, _('Detected:') + ' ' + label);
+	},
+
+	_findPreset: function(list, activeId) {
+		if (!list || list.length === 0) return null;
+		for (var i = 0; i < list.length; i++) {
+			if (list[i] && list[i].id === activeId) return list[i];
+		}
+		return list[0];
+	},
+
+	_renderDevicePresetNode: function(accActive) {
+		var self = this;
+		var list = (this._presets && this._presets.device_presets) || [];
+		var activeId = (this._presets && this._presets.active_device_preset_id) || '';
+		var cur = this._findPreset(list, activeId);
+		var manageLink = E('a', { 'href': L.url('admin/services/leigod/devices'), 'style': 'font-size:12px;' },
+			_('Devices'));
+
+		if (accActive) {
+			var activeAcc = (this._acc && this._acc.active_acc && this._acc.active_acc.active) ? this._acc.active_acc : null;
+			var name = (activeAcc && activeAcc.device_preset_name) || (cur && cur.name) || _('Active Devices');
+			var cnt = (activeAcc && activeAcc.devices && activeAcc.devices.length) ||
+				(this._lastSt && this._lastSt.active_devices) ||
+				(cur && cur.devices ? cur.devices.length : 0);
+			return E('div', { 'class': 'lg-ctrl-line' }, [
+				icons.badge(true, name + ' (' + cnt + ' ' + _('devices') + ')'),
+				E('span', { 'class': 'lg-help' }, _('Read-only'))
+			]);
+		}
+
+		if (list.length === 0) {
+			return E('div', { 'class': 'lg-ctrl-line' }, [
+				icons.badge(false, _('No device presets'), true),
+				manageLink
+			]);
+		}
+
+		var sel = icons.select(
+			list.map(function(p) {
+				var cnt = (p.devices && p.devices.length) || 0;
+				return { value: p.id, label: (p.name || p.id) + ' (' + cnt + ')' };
+			}),
+			cur ? cur.id : '',
+			function() {
+				var chosenId = sel.value;
+				callActivateDevicePreset(chosenId).then(function(res) {
+					if (res && res.code === 0) {
+						self._presets.active_device_preset_id = chosenId;
+						self._presets.device_presets = res.device_presets || self._presets.device_presets;
+						ui.addNotification(null, E('p', {}, _('Active device preset updated.')), 'info');
+					}
+				});
+			},
+			{ 'style': 'min-width:230px;' }
+		);
+
+		return E('div', { 'class': 'lg-ctrl-line' }, [sel, manageLink]);
+	},
+
+	_renderGamePresetNode: function(accActive) {
+		var self = this;
+		var list = (this._presets && this._presets.game_presets) || [];
+		var activeId = (this._presets && this._presets.active_game_preset_id) || '';
+		var cur = this._findPreset(list, activeId);
+		var activeAcc = (this._acc && this._acc.active_acc && this._acc.active_acc.active) ? this._acc.active_acc : null;
+		var manageLink = E('a', { 'href': L.url('admin/services/leigod/mode'), 'style': 'font-size:12px;' },
+			_('Mode'));
+
+		if (accActive) {
+			var label;
+			if (activeAcc) {
+				label = (activeAcc.game_preset_name ? '[' + activeAcc.game_preset_name + '] ' : '') +
+					(activeAcc.game_title || '-') +
+					(activeAcc.area_title ? ' / ' + activeAcc.area_title : '') +
+					(activeAcc.line_title ? ' / ' + activeAcc.line_title : '');
+			} else if (cur) {
+				label = cur.name + ' (' + cur.game_name + ' / ' + (cur.region || '-') + ' / ' + (cur.line || 'auto') + ')';
+			} else {
+				label = (this._lastSt && this._lastSt.active_game) || '-';
+			}
+			return E('div', { 'class': 'lg-ctrl-line' }, [
+				icons.badge(true, label),
+				E('span', { 'class': 'lg-help' }, _('Read-only'))
+			]);
+		}
+
+		if (list.length === 0) {
+			return E('div', { 'class': 'lg-ctrl-line' }, [
+				icons.badge(false, _('No game presets'), true),
+				manageLink
+			]);
+		}
+
+		var sel = icons.select(
+			list.map(function(p) {
+				var desc = (p.name || p.game_name) + ' · ' + (p.region || '-') + ' · ' + (p.line || 'auto');
+				return { value: p.id, label: desc };
+			}),
+			cur ? cur.id : '',
+			function() {
+				var chosenId = sel.value;
+				callActivateGamePreset(chosenId).then(function(res) {
+					if (res && res.code === 0) {
+						self._presets.active_game_preset_id = chosenId;
+						self._presets.game_presets = res.game_presets || self._presets.game_presets;
+						ui.addNotification(null, E('p', {}, _('Active game preset updated.')), 'info');
+					}
+				});
+			},
+			{ 'style': 'min-width:250px;' }
+		);
+
+		return E('div', { 'class': 'lg-ctrl-line' }, [sel, manageLink]);
+	},
+
+	_renderChecklistBanner: function(st, acc) {
+		var mode = normMode(st && st.control_mode);
+		var isEmulate = (mode === 'emulate');
+		var isOss = isOssCore(st);
+		var checks = [];
+
+		if (isOss) {
+			if (!st.oss_installed) {
+				checks.push({
+					label: _('leigod-oss-core missing'),
+					href: L.url('admin/services/leigod/deps'),
+					linkText: _('Dependencies')
+				});
+			}
+			if (st.mode === 'tun') {
+				var engines = st.oss_engines || {};
+				var te = st.tun_engine || 'mihomo';
+				if (!engines[te] || !engines[te].installed) {
+					checks.push({
+						label: te + ' ' + _('missing (TUN)'),
+						href: L.url('admin/services/leigod/deps'),
+						linkText: _('Dependencies')
+					});
+				}
+			}
+			if (!st.geoip_installed) {
+				checks.push({
+					label: _('China IP GeoIP missing'),
+					href: L.url('admin/services/leigod/deps'),
+					linkText: _('Dependencies')
+				});
+			}
+		} else if (!st.installed) {
+			checks.push({
+				label: _('leigod-acc-bundle missing'),
+				href: L.url('admin/services/leigod/deps'),
+				linkText: _('Dependencies')
+			});
+		}
+
+		if (isEmulate) {
+			var hasValidAcct = !!(acc && acc.logged_in && acc.valid !== false);
+			if (!hasValidAcct) {
+				checks.push({
+					label: _('No valid Emulate account'),
+					href: L.url('admin/services/leigod/mode'),
+					linkText: _('Mode')
+				});
+			}
+			var gps = (this._presets && this._presets.game_presets) || [];
+			if (gps.length === 0) {
+				checks.push({
+					label: _('No Game Preset'),
+					href: L.url('admin/services/leigod/mode'),
+					linkText: _('Mode')
+				});
+			}
+		}
+
+		var dps = (this._presets && this._presets.device_presets) || [];
+		var curDP = this._findPreset(dps, this._presets && this._presets.active_device_preset_id);
+		if (!curDP || !curDP.devices || curDP.devices.length === 0) {
+			checks.push({
+				label: _('No devices in active preset'),
+				href: L.url('admin/services/leigod/devices'),
+				linkText: _('Devices')
+			});
+		}
+
+		if (checks.length === 0)
+			return null;
+
+		var items = checks.map(function(c) {
+			return E('span', { 'style': 'display:inline-flex;align-items:center;gap:6px;' }, [
+				icons.badge(false, c.label, true),
+				E('a', { 'href': c.href, 'style': 'font-size:12px;' }, c.linkText)
+			]);
+		});
+
+		return E('div', { 'class': 'lg-banner', 'style': 'margin-bottom:14px;' }, [
+			E('strong', { 'style': 'font-size:13px;' }, _('Prerequisites Missing:'))
+		].concat(items));
+	},
+
+	_renderOverviewCard: function(st, acc, tunnel) {
+		var self = this;
+		var mode = normMode(st.control_mode);
+		var isEmulate = (mode === 'emulate');
+		var isOss = isOssCore(st);
+		var accActive = this._isAccActive(st, acc, tunnel);
+
+		var modeDrift = !isOss && st.running && st.mode !== st.running_mode;
+		var tunEngine = st.tun_engine || 'mihomo';
+		var dataPlaneText = isOss
+			? ((st.mode === 'tun')
+				? ('TUN (' + tunEngine + ' + leigod-oss-core)')
+				: ('TPROXY (leigod-oss-core / nftables)'))
+			: ((st.mode || 'tproxy').toUpperCase() + ' (' + (st.fw_backend || 'iptables') + ')');
+		if (modeDrift)
+			dataPlaneText += ' / ' + _('running') + ': ' + st.running_mode;
+
+		var modeBanner = E('div', { 'class': 'lg-banner' }, [
+			E('div', {}, [
+				E('span', { 'style': 'opacity:0.75;' }, _('Control Mode:') + ' '),
+				E('strong', {}, modeDisplayName(mode) + (isEmulate ? (' · ' + (isOss ? _('OSS Core') : _('Stock Core'))) : ''))
+			]),
+			E('div', {}, [
+				E('span', { 'style': 'opacity:0.75;' }, _('Data Plane:') + ' '),
+				E('strong', { 'style': modeDrift ? 'color:#fbbf24;' : '' }, dataPlaneText)
+			])
+		]);
+
+		var buttons = [];
+		var hasToken = !!(acc && (acc.logged_in || acc.nn_id));
+		var isValidAcct = !!(acc && acc.logged_in && acc.valid !== false);
+		var isPaused = (acc && acc.pause_status === 1);
+		var gamePresets = (this._presets && this._presets.game_presets) || [];
+		var devicePresets = (this._presets && this._presets.device_presets) || [];
+		var curGP = this._findPreset(gamePresets, this._presets && this._presets.active_game_preset_id);
+		var curDP = this._findPreset(devicePresets, this._presets && this._presets.active_device_preset_id);
+
+		if (isEmulate) {
+			if (accActive) {
+				buttons.push(icons.btn('stop', _('Stop Acceleration'), 'cbi-button-reset', function() {
+					self._runRpc(function() {
+						return callStopAcc(null);
+					}, _('Stopping Acceleration'), true);
+				}));
+			} else {
+				buttons.push(icons.btn('play', _('Start Acceleration'), 'cbi-button-apply', function() {
+					if (!hasToken || !isValidAcct) {
+						ui.addNotification(null, E('p', {}, [
+							_('No valid Emulate account.'), ' ',
+							E('a', { 'href': L.url('admin/services/leigod/mode') }, _('Mode'))
+						]), 'warning');
+						return;
+					}
+					if (!curGP || !curGP.game_id) {
+						ui.addNotification(null, E('p', {}, [
+							_('No Game Preset selected.'), ' ',
+							E('a', { 'href': L.url('admin/services/leigod/mode') }, _('Mode'))
+						]), 'warning');
+						return;
+					}
+					if (!curDP || !curDP.devices || curDP.devices.length === 0) {
+						ui.addNotification(null, E('p', {}, [
+							_('No devices in active Device Preset.'), ' ',
+							E('a', { 'href': L.url('admin/services/leigod/devices') }, _('Devices'))
+						]), 'warning');
+						return;
+					}
+					self._runRpc(function() {
+						return callStartAcc(curGP.id, curDP.id, 0, '', 0, '', 0, '', null);
+					}, _('Starting Acceleration'), true);
+				}));
+			}
+
+			if (isValidAcct) {
+				buttons.push(isPaused
+					? icons.btn('play', _('Resume Timer'), 'cbi-button-apply', function() {
+						self._runRpc(callResumeTime, _('Resuming Timer'), true);
+					})
+					: icons.btn('pause', _('Pause Timer'), 'cbi-button-action', function() {
+						self._runRpc(callPauseTime, _('Pausing Timer'), true);
+					}));
+			} else {
+				buttons.push(icons.btn('shield', _('Authenticate'), 'cbi-button-neutral', function() {
+					window.location.href = L.url('admin/services/leigod/mode');
+				}));
+			}
+		} else {
+			if (!st.running) {
+				buttons.push(icons.btn('play', _('Start Service'), 'cbi-button-apply', function() {
+					self._runRpc(callStart, _('Starting Service'), false);
+				}));
+			} else {
+				buttons.push(icons.btn('stop', _('Stop Service'), 'cbi-button-reset', function() {
+					self._runRpc(callStop, _('Stopping Service'), false);
+				}));
+			}
+			buttons.push(icons.btn('refresh', _('Restart Service'), 'cbi-button-action', function() {
+				self._runRpc(callRestart, _('Restarting Service'), false);
+			}));
+		}
+
+		var daemonBadge = st.running
+			? icons.badge(true, _('Running') + (st.uptime ? ' · ' + st.uptime : '') +
+				(st.watchdog_running ? '' : ' (' + _('Daemon Off') + ')'))
+			: icons.badge(false, _('Stopped'));
+
+		var daemonNode;
+		if (isEmulate) {
+			var dBtns = [];
+			if (!st.running) {
+				dBtns.push(icons.btn('play', _('Start'), 'cbi-button-apply', function() {
+					self._runRpc(callStart, _('Starting Service'), true);
+				}, true));
+			} else {
+				dBtns.push(icons.btn('refresh', _('Restart'), 'cbi-button-action', function() {
+					self._runRpc(callRestart, _('Restarting Service'), true);
+				}, true));
+				dBtns.push(icons.btn('stop', _('Stop'), 'cbi-button-reset', function() {
+					self._runRpc(callStop, _('Stopping Service'), true);
+				}, true));
+			}
+			daemonNode = E('div', { 'class': 'lg-ctrl-line' }, [daemonBadge].concat(dBtns));
+		} else {
+			daemonNode = daemonBadge;
+		}
+
+		var rows = [
+			isOss
+				? icons.kvRow(_('OSS Core'), st.oss_installed
+					? icons.badge(true, st.oss_version || 'leigod-oss-core')
+					: icons.badge(false, _('leigod-oss-core not installed')))
+				: icons.kvRow(_('Stock Core'), st.installed
+					? icons.badge(true, _('Installed') + ' (v' + (st.version || 'unknown') + ')')
+					: icons.badge(false, _('Not installed'))),
+			icons.kvRow(_('Core Process'), isOss
+				? (st.oss_running
+					? icons.badge(true, _('Accelerating') + (st.mode === 'tun' ? (' (' + tunEngine + ')') : ' (leigod-oss-core)'))
+					: (st.watchdog_running ? icons.badge(true, _('Idle · Daemon On')) : icons.badge(false, _('Stopped'))))
+				: daemonNode)
+		];
+
+		if (isEmulate) {
+			var accountNode;
+			if (hasToken) {
+				var prefix = (!isValidAcct) ? (_('[INVALID]') + ' ') : '';
+				var dispName = prefix + (acc.nickname || acc.nn_id || '-');
+				accountNode = E('div', { 'class': 'lg-ctrl-line' }, [
+					E('strong', { 'style': !isValidAcct ? 'color:#f87171;' : '' }, dispName),
+					E('span', { 'style': 'opacity:0.8;' }, _('Quota:') + ' ' + (acc.expired_time || '-')),
+					isValidAcct
+						? (isPaused ? icons.badge(false, _('Timer Paused'), true) : icons.badge(true, _('Timer Running')))
+						: icons.badge(false, _('Invalid'))
+				]);
+			} else {
+				accountNode = icons.badge(false, _('Not signed in'), true);
+			}
+
+			rows.push(icons.kvRow(_('Acceleration State'), accActive
+				? icons.badge(true, _('Accelerating'))
+				: icons.badge(false, _('Stopped'), true)));
+			rows.push(icons.kvRow(_('Account & Timer'), accountNode));
+			rows.push(icons.kvRow(_('Game Preset'), this._renderGamePresetNode(accActive)));
+			rows.push(icons.kvRow(_('Device Preset'), this._renderDevicePresetNode(accActive)));
+		} else {
+			var bindNode = st.companion_bound
+				? icons.badge(true, _('Bound') + (st.companion_uid ? ' (ID: ' + st.companion_uid + ')' : ''))
+				: icons.badge(false, _('Not bound'), true);
+
+			var discoveryNode = st.web_running
+				? icons.badge(true, 'TCP 5588 / UDP 6066')
+				: icons.badge(false, _('Inactive'), true);
+
+			var compAccNode;
+			if (accActive || st.companion_target || (st.active_devices || 0) > 0) {
+				var detail = (st.companion_target ? st.companion_target + ' · ' : '') +
+					String(st.active_devices || 0) + ' ' + _('devices');
+				compAccNode = icons.badge(true, detail);
+			} else {
+				compAccNode = E('span', { 'style': 'opacity:0.75;' }, _('Idle'));
+			}
+
+			rows.push(icons.kvRow(_('App Binding'), bindNode));
+			rows.push(icons.kvRow(_('Discovery Port'), discoveryNode));
+			rows.push(icons.kvRow(_('Target Scope'), compAccNode));
+			rows.push(icons.kvRow(_('Device Preset'), this._renderDevicePresetNode(accActive)));
+		}
+
+		rows.push(icons.kvRow(_('LAN IPv4'), E('code', {}, st.lan_ip || '-')));
+		rows.push(icons.kvRow(_('Qualcomm NSS (ecm)'), st.nss_active
+			? icons.badge(true, _('Active'))
+			: E('span', { 'style': 'opacity:0.75;' }, _('Not loaded'))));
+		rows.push(icons.kvRow(_('Proxy Coexistence'), this._renderProxyNode(st)));
+
+		var checklistBanner = this._renderChecklistBanner(st, acc);
+		var nodes = [];
+		if (checklistBanner) nodes.push(checklistBanner);
+		nodes.push(modeBanner);
+		nodes.push(E('div', { 'class': 'lg-actions' }, buttons));
+		nodes.push(icons.kvTable(rows));
+		return E('div', {}, nodes);
+	},
+
+	_renderTunnelCard: function(tunnel) {
+		var logsLink = E('a', { 'href': L.url('admin/services/leigod/logs') }, _('Inspect in Logs'));
+
+		if (!tunnel || !tunnel.active) {
+			return icons.kvTable([
+				icons.kvRow(_('Tunnel Status'), E('span', { 'style': 'opacity:0.75;' }, _('Inactive'))),
+				icons.kvRow(_('IP Details'), logsLink)
+			]);
+		}
+
+		var geoText = tunnel.node_geo || _('Resolving...');
+		if (tunnel.node_delay_ms >= 0)
+			geoText += ' (' + tunnel.node_delay_ms + ' ms)';
+
+		var m = tunnel.idle_meter || {};
+		var meterText = fmtBytes(m.bytes || 0) + ' ' + _('total') + ' · +' + fmtBytes(m.delta || 0) + '/10s';
+		if (tunnel.idle_stop) {
+			var rem = Math.max(0, (m.timeout || 300) - (m.idle_secs || 0));
+			meterText += ' · ' + _('Cutoff:') + ' ' + rem + 's';
+		}
+
+		return icons.kvTable([
+			icons.kvRow(_('Tunnel Status'), icons.badge(true, _('Active'))),
+			icons.kvRow(_('Egress Node'), tunnel.node_geo
+				? icons.badge(true, geoText)
+				: E('span', { 'style': 'opacity:0.75;' }, geoText)),
+			icons.kvRow(_('Traffic'), E('span', {}, meterText)),
+			icons.kvRow(_('IP Details'), logsLink)
 		]);
 	},
 
-	_runRpc: function(fn, title) {
+	_runRpc: function(fn, title, refreshAcc) {
 		var self = this;
 		ui.showModal(title, [
-			E('p', { 'class': 'spinning' }, _('Executing operation...'))
+			E('p', { 'class': 'spinning' }, _('Executing...'))
 		]);
 		return fn().then(function(res) {
 			ui.hideModal();
@@ -125,94 +601,96 @@ return view.extend({
 			} else {
 				ui.addNotification(null, E('p', {}, (res && res.message) || _('Operation failed')), 'error');
 			}
-			return self._refresh();
+			return self._refresh(!!refreshAcc, true);
 		}).catch(function(err) {
 			ui.hideModal();
 			ui.addNotification(null, E('p', {}, String(err)), 'error');
 		});
 	},
 
-	_refresh: function() {
+	_refresh: function(withAccount, forceDom) {
 		var self = this;
-		return callGetStatus().then(function(st) {
-			if (self._tableContainer) {
-				self._tableContainer.innerHTML = '';
-				self._tableContainer.appendChild(self._renderStatusTable(st));
+		if (this._refreshing && !forceDom)
+			return Promise.resolve();
+		this._refreshing = true;
+
+		var wantAcc = !!withAccount && isPcControlMode(this._lastSt && this._lastSt.control_mode);
+		var wantPresets = !wantAcc && !isPcControlMode(this._lastSt && this._lastSt.control_mode);
+
+		return Promise.all([
+			callGetStatus().catch(function() { return self._lastSt || {}; }),
+			callTunnelInfo().catch(function() { return self._lastTunnel || {}; }),
+			wantAcc
+				? callAccountStatus().catch(function() { return null; })
+				: Promise.resolve(null),
+			wantPresets
+				? callGetPresets().catch(function() { return null; })
+				: Promise.resolve(null)
+		]).then(function(res) {
+			self._lastSt = res[0] || {};
+			self._lastTunnel = res[1] || {};
+			var accRes = res[2];
+			var presetRes = res[3];
+			if (accRes && isPcControlMode(self._lastSt.control_mode)) {
+				self._lastAcc = accRes;
+				self._presets = {
+					game_presets: accRes.game_presets || [],
+					active_game_preset_id: accRes.active_game_preset_id || '',
+					device_presets: accRes.device_presets || [],
+					active_device_preset_id: accRes.active_device_preset_id || ''
+				};
+			} else if (presetRes) {
+				self._presets = presetRes;
 			}
+
+			var activeEl = document.activeElement;
+			var editingSelect = !forceDom && self._overviewContainer && activeEl &&
+				activeEl.tagName === 'SELECT' && self._overviewContainer.contains(activeEl);
+
+			if (self._overviewContainer && !editingSelect) {
+				self._overviewContainer.innerHTML = '';
+				self._overviewContainer.appendChild(self._renderOverviewCard(self._lastSt, self._lastAcc, self._lastTunnel));
+			}
+			if (self._tunnelContainer) {
+				self._tunnelContainer.innerHTML = '';
+				self._tunnelContainer.appendChild(self._renderTunnelCard(self._lastTunnel));
+			}
+			self._refreshing = false;
+		}, function() {
+			self._refreshing = false;
 		});
 	},
 
-	render: function(st) {
+	render: function(data) {
 		var self = this;
-		this._tableContainer = E('div', {}, [this._renderStatusTable(st || {})]);
+		this._lastSt = (data && data[0]) || {};
+		this._lastTunnel = (data && data[1]) || {};
+		var third = (data && data[2]) || {};
+		if (isPcControlMode(this._lastSt.control_mode)) {
+			this._lastAcc = third;
+			this._presets = {
+				game_presets: third.game_presets || [],
+				active_game_preset_id: third.active_game_preset_id || '',
+				device_presets: third.device_presets || [],
+				active_device_preset_id: third.active_device_preset_id || ''
+			};
+		} else {
+			this._lastAcc = {};
+			this._presets = third;
+		}
+		this._pollTick = 0;
 
-		var offlineInput = E('input', {
-			'type': 'text',
-			'class': 'cbi-input-text',
-			'placeholder': '/etc/leigod/cache/acc-bundle-arm64.tar.gz (' + _('optional') + ')',
-			'style': 'min-width:320px;'
-		});
-
-		var skipVerifyCheck = E('input', { 'type': 'checkbox' });
+		this._overviewContainer = E('div', {}, [this._renderOverviewCard(this._lastSt, this._lastAcc, this._lastTunnel)]);
+		this._tunnelContainer = E('div', {}, [this._renderTunnelCard(this._lastTunnel)]);
 
 		poll.add(function() {
-			return self._refresh();
-		}, 5);
+			self._pollTick++;
+			return self._refresh(self._pollTick % 2 === 0, false);
+		}, 6);
 
-		return E('div', { 'class': 'cbi-map' }, [
-			E('h2', { 'style': 'display:flex;align-items:center;gap:8px;' }, [
-				icons.render('shield', 20),
-				E('span', {}, _('Leigod Accelerator'))
-			]),
-			E('div', { 'class': 'cbi-map-descr' },
-				_('OpenWrt 25.12 (APK / fw4) manager for the Leigod router acceleration engine.')),
-
-			E('div', { 'class': 'cbi-section' }, [
-				E('h3', {}, _('Runtime Status')),
-				this._tableContainer,
-				E('div', { 'style': 'display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;' }, [
-					actionBtn('play', _('Start'), 'cbi-button-apply', function() {
-						self._runRpc(callStart, _('Starting Service'));
-					}),
-					actionBtn('stop', _('Stop'), 'cbi-button-reset', function() {
-						self._runRpc(callStop, _('Stopping Service'));
-					}),
-					actionBtn('refresh', _('Restart'), 'cbi-button-action', function() {
-						self._runRpc(callRestart, _('Restarting Service'));
-					}),
-					actionBtn('broom', _('Clean Residual Rules'), 'cbi-button-neutral', function() {
-						self._runRpc(callCleanResidual, _('Cleaning Residual State'));
-					})
-				])
-			]),
-
-			E('div', { 'class': 'cbi-section' }, [
-				E('h3', {}, _('Core Binary Management')),
-				E('div', { 'class': 'cbi-section-descr' },
-					_('Downloads only the proprietary acc-gw binary and ipdatacloud_country.xdb from official CDN with SHA-256 verification, or installs from a local offline bundle.')),
-				E('div', { 'style': 'display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 0;' }, [
-					E('label', {}, _('Offline bundle path:')),
-					offlineInput,
-					E('label', { 'style': 'display:inline-flex;align-items:center;gap:4px;' }, [
-						skipVerifyCheck,
-						E('span', {}, _('Skip SHA-256 verification'))
-					])
-				]),
-				E('div', { 'style': 'display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;' }, [
-					actionBtn('download', _('Install / Reinstall Core'), 'cbi-button-apply', function() {
-						var p = (offlineInput.value || '').trim();
-						var sv = !!skipVerifyCheck.checked;
-						self._runRpc(function() {
-							return callInstallCore(p, sv);
-						}, _('Installing Core Binary'));
-					}),
-					actionBtn('trash', _('Uninstall Core'), 'cbi-button-negative', function() {
-						if (!window.confirm(_('Remove the Leigod core binary and runtime files? UCI settings will be preserved.')))
-							return;
-						self._runRpc(callUninstallCore, _('Uninstalling Core Binary'));
-					})
-				])
-			])
+		return icons.page('shield', _('Leigod Accelerator'), null, [
+			icons.card(_('Runtime & Control'), null, [this._overviewContainer]),
+			icons.card(_('Tunnel Egress'), null, [this._tunnelContainer])
 		]);
 	},
 

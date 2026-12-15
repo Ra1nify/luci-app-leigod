@@ -19,9 +19,23 @@ LEIGOD_INSTALL_LOG="/tmp/leigod_install.log"
 LEIGOD_DAEMON_OUT="/usr/sbin/leigod/acc_daemon.out"
 LEIGOD_UPGRADE_OUT="/usr/sbin/leigod/acc_upgrade_monitor.out"
 
+_leigod_lvl_num() {
+	case "$1" in
+		debug) echo 0 ;;
+		info)  echo 1 ;;
+		warn)  echo 2 ;;
+		err)   echo 3 ;;
+		none)  echo 99 ;;
+		*)     echo 1 ;;
+	esac
+}
+
 leigod_log() {
-	local level="$1"
+	local level="$1" cfg_lvl
 	shift
+	cfg_lvl=$(uci -q get leigod.base.log_level 2>/dev/null || echo "info")
+	[ "$cfg_lvl" = "none" ] && return 0
+	[ "$(_leigod_lvl_num "$level")" -lt "$(_leigod_lvl_num "$cfg_lvl")" ] && return 0
 	logger -t "luci-app-leigod" -p "daemon.${level}" "$*" 2>/dev/null || true
 	printf '[%s] [%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$level" "$*" >> "$LEIGOD_WATCHDOG_LOG" 2>/dev/null || true
 }
@@ -46,28 +60,43 @@ leigod_is_installed() {
 	[ -x "$(leigod_core_bin)" ]
 }
 
-# Match processes via /proc/<pid>/cmdline because 19-char names such as
-# acc-gw.router.arm64 exceed the 15-char kernel comm limit.
+# Match processes via pgrep -f (fast C path) with /proc/<pid>/cmdline fallback
+# because 19-char names such as acc-gw.router.arm64 exceed the 15-char comm limit.
 leigod_find_pids() {
 	local pattern="$1" p cmdline
+	if command -v pgrep >/dev/null 2>&1; then
+		pgrep -f "$pattern" 2>/dev/null | grep -vx "$$" || true
+		return 0
+	fi
 	for p in /proc/[0-9]*; do
 		[ -r "${p}/cmdline" ] || continue
 		cmdline=$(tr '\0' ' ' < "${p}/cmdline" 2>/dev/null) || continue
 		case "$cmdline" in
-			*"$pattern"*) basename "$p" ;;
+			*"$pattern"*) echo "${p#/proc/}" ;;
 		esac
 	done
 }
 
 leigod_find_pids_dual() {
 	local p1="$1" p2="$2" p cmdline
+	if command -v pgrep >/dev/null 2>&1; then
+		for p in $(pgrep -f "$p1" 2>/dev/null); do
+			[ "$p" = "$$" ] && continue
+			[ -r "/proc/${p}/cmdline" ] || continue
+			cmdline=$(tr '\0' ' ' < "/proc/${p}/cmdline" 2>/dev/null) || continue
+			case "$cmdline" in
+				*"$p2"*) echo "$p" ;;
+			esac
+		done
+		return 0
+	fi
 	for p in /proc/[0-9]*; do
 		[ -r "${p}/cmdline" ] || continue
 		cmdline=$(tr '\0' ' ' < "${p}/cmdline" 2>/dev/null) || continue
 		case "$cmdline" in
 			*"$p1"*)
 				case "$cmdline" in
-					*"$p2"*) basename "$p" ;;
+					*"$p2"*) echo "${p#/proc/}" ;;
 				esac
 				;;
 		esac
@@ -171,6 +200,46 @@ leigod_get_configured_backend() {
 		iptables|nftables) echo "$b"; return 0 ;;
 	esac
 	echo "iptables"
+}
+
+leigod_get_control_mode() {
+	local cm
+	cm=$(uci -q get leigod.base.control_mode 2>/dev/null)
+	case "$cm" in
+		emulate|revanced) echo "emulate" ;;
+		*)                echo "companion" ;;
+	esac
+}
+
+leigod_get_core_engine() {
+	local cm ce
+	cm=$(uci -q get leigod.base.control_mode 2>/dev/null)
+	if [ "$cm" = "revanced" ]; then
+		echo "oss"
+		return 0
+	fi
+	if [ "$(leigod_get_control_mode)" != "emulate" ]; then
+		echo "stock"
+		return 0
+	fi
+	ce=$(uci -q get leigod.base.core_engine 2>/dev/null)
+	case "$ce" in
+		oss) echo "oss" ;;
+		*)   echo "stock" ;;
+	esac
+}
+
+leigod_get_tun_engine() {
+	local te
+	te=$(uci -q get leigod.base.tun_engine 2>/dev/null)
+	case "$te" in
+		sing-box|clash-rs) echo "$te" ;;
+		*)                 echo "mihomo" ;;
+	esac
+}
+
+leigod_is_oss_mode() {
+	[ "$(leigod_get_control_mode)" = "emulate" ] && [ "$(leigod_get_core_engine)" = "oss" ]
 }
 
 leigod_get_running_mode() {
@@ -378,6 +447,9 @@ leigod_clean_rules() {
 	local chain="GAMEACC" tbl built name dev mark table
 
 	if [ "$scope" = "full" ]; then
+		if [ -x "${LEIGOD_LIB_DIR}/oss.sh" ]; then
+			"${LEIGOD_LIB_DIR}/oss.sh" stop >/dev/null 2>&1 || true
+		fi
 		for tbl in mangle filter nat; do
 			case "$tbl" in
 				filter) built="INPUT" ;;
@@ -390,6 +462,7 @@ leigod_clean_rules() {
 
 		if command -v nft >/dev/null 2>&1; then
 			nft delete table inet tproxy_table 2>/dev/null || true
+			nft delete table inet leigod_meter 2>/dev/null || true
 		fi
 	fi
 
@@ -444,7 +517,7 @@ leigod_flush_nss_conntrack() {
 # Safe stop order: clean rules first (no blackhole window), SIGUSR1 graceful exit,
 # SIGKILL fallback, then second rule sweep.
 leigod_graceful_kill_core() {
-	local arch pat p
+	local arch pat p found=0
 	arch=$(leigod_get_arch)
 
 	leigod_clean_rules full
@@ -452,17 +525,19 @@ leigod_graceful_kill_core() {
 	for pat in "${LEIGOD_BINARY_PREFIX}.${arch}" "acc_upgrade_monitor"; do
 		for p in $(leigod_find_pids "$pat"); do
 			kill -USR1 "$p" >/dev/null 2>&1 || true
-		done
-	done
-	sleep 1
-
-	for pat in "${LEIGOD_BINARY_PREFIX}.${arch}" "acc_upgrade_monitor"; do
-		for p in $(leigod_find_pids "$pat"); do
-			kill -9 "$p" >/dev/null 2>&1 || true
+			found=1
 		done
 	done
 
-	leigod_clean_rules full
+	if [ "$found" -eq 1 ]; then
+		sleep 1
+		for pat in "${LEIGOD_BINARY_PREFIX}.${arch}" "acc_upgrade_monitor"; do
+			for p in $(leigod_find_pids "$pat"); do
+				kill -9 "$p" >/dev/null 2>&1 || true
+			done
+		done
+		leigod_clean_rules full
+	fi
 }
 
 leigod_get_core_version() {

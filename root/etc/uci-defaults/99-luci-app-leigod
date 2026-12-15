@@ -1,0 +1,15 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# First-boot initialization for firmware images built via OpenWrt Buildroot.
+
+ln -sf /tmp/leigod_qr.jpg /www/luci-static/resources/leigod/qr.jpg 2>/dev/null || true
+
+if [ -f /usr/lib/leigod/common.sh ]; then
+	. /usr/lib/leigod/common.sh
+	leigod_disable_legacy_procd_acc
+	leigod_ensure_accelerator_uci
+	leigod_ensure_firewall_ports
+fi
+
+/etc/init.d/leigod enable 2>/dev/null || true
+exit 0

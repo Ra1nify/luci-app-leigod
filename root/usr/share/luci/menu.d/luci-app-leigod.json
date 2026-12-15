@@ -1,44 +1,60 @@
 {
-	"admin/services/leigod": {
-		"title": "Leigod Accelerator",
-		"order": 60,
-		"action": {
-			"type": "firstchild"
-		},
-		"depends": {
-			"acl": [ "luci-app-leigod" ]
-		}
-	},
-	"admin/services/leigod/overview": {
-		"title": "Overview",
-		"order": 10,
-		"action": {
-			"type": "view",
-			"path": "leigod/overview"
-		}
-	},
-	"admin/services/leigod/settings": {
-		"title": "Settings",
-		"order": 20,
-		"action": {
-			"type": "view",
-			"path": "leigod/settings"
-		}
-	},
-	"admin/services/leigod/deps": {
-		"title": "Dependencies",
-		"order": 30,
-		"action": {
-			"type": "view",
-			"path": "leigod/deps"
-		}
-	},
-	"admin/services/leigod/logs": {
-		"title": "Logs",
-		"order": 40,
-		"action": {
-			"type": "view",
-			"path": "leigod/logs"
-		}
-	}
+  "admin/services/leigod": {
+    "title": "Leigod Accelerator",
+    "order": 60,
+    "action": {
+      "type": "firstchild"
+    },
+    "depends": {
+      "acl": [ "luci-app-leigod" ]
+    }
+  },
+  "admin/services/leigod/overview": {
+    "title": "Overview",
+    "order": 10,
+    "action": {
+      "type": "view",
+      "path": "leigod/overview"
+    }
+  },
+  "admin/services/leigod/mode": {
+    "title": "Mode",
+    "order": 20,
+    "action": {
+      "type": "view",
+      "path": "leigod/mode"
+    }
+  },
+  "admin/services/leigod/devices": {
+    "title": "Devices",
+    "order": 30,
+    "action": {
+      "type": "view",
+      "path": "leigod/devices"
+    }
+  },
+  "admin/services/leigod/settings": {
+    "title": "Settings",
+    "order": 40,
+    "action": {
+      "type": "view",
+      "path": "leigod/settings"
+    }
+  },
+  "admin/services/leigod/deps": {
+    "title": "Dependencies",
+    "order": 50,
+    "action": {
+      "type": "view",
+      "path": "leigod/deps"
+    }
+  },
+  "admin/services/leigod/logs": {
+    "title": "Logs",
+    "order": 60,
+    "action": {
+      "type": "view",
+      "path": "leigod/logs"
+    }
+  }
 }

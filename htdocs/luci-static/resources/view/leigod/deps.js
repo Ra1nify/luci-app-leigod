@@ -10,6 +10,12 @@ var callGetDeps = rpc.declare({
 	expect: {}
 });
 
+var callGetStatus = rpc.declare({
+	object: 'luci.leigod',
+	method: 'get_status',
+	expect: {}
+});
+
 var callInstallDep = rpc.declare({
 	object: 'luci.leigod',
 	method: 'install_dep',
@@ -17,117 +23,418 @@ var callInstallDep = rpc.declare({
 	expect: {}
 });
 
+function shortBinVersion(name, raw) {
+	var s = String(raw || '').trim();
+	if (!s) return '';
+	var m;
+	if (name === 'leigod-oss-core') {
+		m = s.match(/(v?\d+\.\d+\.\d+[^\s]*)/);
+		return m ? m[1] : s.split(/\s+/)[0];
+	}
+	if (name === 'mihomo') {
+		m = s.match(/\b(alpha-[0-9a-f]+|v?\d+\.\d+\.\d+[^\s]*)/i);
+		return m ? m[1] : s.split(/\s+/)[0];
+	}
+	if (name === 'sing-box') {
+		m = s.match(/\b(v?\d+\.\d+\.\d+[^\s]*)/);
+		return m ? m[1] : s.split(/\s+/)[0];
+	}
+	if (name === 'clash-rs') {
+		m = s.match(/\b(v?\d+\.\d+\.\d+[^\s]*)/);
+		return m ? m[1] : s.split(/\s+/)[0];
+	}
+	return s.split(/\s+/)[0];
+}
+
+function copyText(text) {
+	if (navigator.clipboard && navigator.clipboard.writeText) {
+		return navigator.clipboard.writeText(text).then(function() { return true; }, function() { return false; });
+	}
+	try {
+		var ta = document.createElement('textarea');
+		ta.value = text;
+		ta.style.cssText = 'position:fixed;left:-9999px;top:-9999px;';
+		document.body.appendChild(ta);
+		ta.select();
+		var ok = document.execCommand('copy');
+		document.body.removeChild(ta);
+		return Promise.resolve(!!ok);
+	} catch (e) {
+		return Promise.resolve(false);
+	}
+}
+
 return view.extend({
 	load: function() {
-		return callGetDeps();
-	},
-
-	_renderGroup: function(title, descr, items, pkgMgr) {
-		var self = this;
-		var rows = [
-			E('tr', { 'class': 'tr table-titles' }, [
-				E('th', { 'class': 'th' }, _('Component')),
-				E('th', { 'class': 'th' }, _('Package')),
-				E('th', { 'class': 'th' }, _('Status')),
-				E('th', { 'class': 'th' }, _('Purpose')),
-				E('th', { 'class': 'th' }, _('Action'))
-			])
-		];
-
-		for (var i = 0; i < items.length; i++) {
-			(function(item) {
-				var actionCell;
-				if (item.ok) {
-					actionCell = E('span', { 'style': 'opacity:0.65;' }, _('Ready'));
-				} else if (item.installable && (pkgMgr === 'apk' || pkgMgr === 'opkg')) {
-					var installCmd = (pkgMgr === 'apk' ? 'apk add ' : 'opkg install ') + item.pkg;
-					actionCell = E('button', {
-						'class': 'cbi-button cbi-button-action',
-						'style': 'display:inline-flex;align-items:center;gap:5px;',
-						'click': function() {
-							ui.showModal(_('Installing Package'), [
-								E('p', { 'class': 'spinning' }, installCmd)
-							]);
-							callInstallDep(item.pkg).then(function(res) {
-								ui.hideModal();
-								ui.addNotification(null, E('pre', { 'style': 'white-space:pre-wrap;margin:0;' },
-									(res && res.message) || _('Done')), (res && res.code === 0) ? 'info' : 'error');
-								window.location.reload();
-							}).catch(function(err) {
-								ui.hideModal();
-								ui.addNotification(null, E('p', {}, String(err)), 'error');
-							});
-						}
-					}, [
-						icons.render('download', 13),
-						E('span', {}, _('Install'))
-					]);
-				} else {
-					actionCell = E('span', { 'style': 'font-size:12px;opacity:0.75;' }, _('Firmware build-time'));
-				}
-
-				rows.push(E('tr', { 'class': 'tr' }, [
-					E('td', { 'class': 'td', 'style': 'font-weight:600;' }, item.id),
-					E('td', { 'class': 'td' }, E('code', {}, item.pkg)),
-					E('td', { 'class': 'td' }, item.ok
-						? icons.badge(true, _('Available'))
-						: icons.badge(false, _('Missing'), item.layer === 'coexist')),
-					E('td', { 'class': 'td' }, item.note),
-					E('td', { 'class': 'td' }, actionCell)
-				]));
-			})(items[i]);
-		}
-
-		return E('div', { 'class': 'cbi-section' }, [
-			E('h3', {}, title),
-			descr ? E('div', { 'class': 'cbi-section-descr' }, descr) : '',
-			E('table', { 'class': 'table' }, rows)
+		return Promise.all([
+			callGetDeps().catch(function() { return {}; }),
+			callGetStatus().catch(function() { return {}; })
 		]);
 	},
 
-	render: function(deps) {
-		var items = (deps && deps.items) || [];
+	_renderModeReadinessCard: function(deps) {
+		var ready = (deps && deps.mode_ready) || {};
+		var missing = (deps && deps.mode_missing) || {};
+		var proxy = (deps && deps.proxy) || {};
+
+		var rows = [
+			E('tr', {}, [
+				E('td', { 'style': 'font-weight:600;' }, 'TPROXY'),
+				E('td', {}, 'iptables-nft'),
+				E('td', {}, ready.tproxy_iptables ? icons.badge(true, _('Ready')) : icons.badge(false, _('Missing'))),
+				E('td', {}, ready.tproxy_iptables ? _('Satisfied') : (missing.tproxy_iptables || '-'))
+			]),
+			E('tr', {}, [
+				E('td', { 'style': 'font-weight:600;' }, 'TPROXY'),
+				E('td', {}, _('Native nftables')),
+				E('td', {}, ready.tproxy_nftables ? icons.badge(true, _('Ready')) : icons.badge(false, _('Missing'))),
+				E('td', {}, ready.tproxy_nftables ? _('Satisfied') : (missing.tproxy_nftables || '-'))
+			]),
+			E('tr', {}, [
+				E('td', { 'style': 'font-weight:600;' }, 'TUN'),
+				E('td', {}, 'iptables-nft'),
+				E('td', {}, ready.tun ? icons.badge(true, _('Ready')) : icons.badge(false, _('Missing'))),
+				E('td', {}, ready.tun ? _('Satisfied') : (missing.tun || '-'))
+			]),
+			E('tr', {}, [
+				E('td', { 'style': 'font-weight:600;' }, _('LAN Discovery Ports')),
+				E('td', {}, 'fw4 (5588/6066)'),
+				E('td', {}, (deps && deps.fw_ports_ok) ? icons.badge(true, _('Ready')) : icons.badge(false, _('Missing'), true)),
+				E('td', {}, _('App discovery and control'))
+			])
+		];
+
+		var proxyNote = _('Not detected');
+		var proxyBadge = icons.badge(true, _('Clean'));
+		if (proxy.present) {
+			var engs = (proxy.engines || []).join(', ');
+			if (proxy.nikki_present && !proxy.nikki_ok) {
+				proxyBadge = icons.badge(false, _('Action Needed'), true);
+				proxyNote = _('Nikki missing bypass_fwmark:') + ' ' + (proxy.needed_mark || '0x99');
+			} else if (proxy.nikki_present && proxy.nikki_ok && (proxy.engines || []).length === 1) {
+				proxyBadge = icons.badge(true, _('Ready'));
+				proxyNote = 'Nikki (' + (proxy.needed_mark || '0x99') + ')';
+			} else {
+				proxyBadge = icons.badge(true, _('Detected'), true);
+				proxyNote = engs + ' · ' + _('ACL bypass');
+			}
+		}
+
+		rows.push(E('tr', {}, [
+			E('td', { 'style': 'font-weight:600;' }, _('Proxy Coexistence')),
+			E('td', {}, 'Mihomo / sing-box / Xray / dae'),
+			E('td', {}, proxyBadge),
+			E('td', {}, proxyNote)
+		]));
+
+		return icons.card(_('Capability Matrix'), null, [
+			E('div', { 'class': 'lg-table-wrap' }, [
+				E('table', { 'class': 'lg-table' }, [
+					E('thead', {}, [
+						E('tr', {}, [
+							E('th', {}, _('Mode')),
+							E('th', {}, _('Firewall Backend')),
+							E('th', { 'style': 'width:140px;' }, _('Status')),
+							E('th', {}, _('Details'))
+						])
+					]),
+					E('tbody', {}, rows)
+				])
+			])
+		]);
+	},
+
+	_renderGroupCard: function(title, descr, items, pkgMgr, extraRows) {
+		var rows = items.map(function(item) {
+			var actionCell;
+			if (item.ok) {
+				actionCell = E('span', { 'style': 'opacity:0.65;' }, _('Ready'));
+			} else if (item.installable && (pkgMgr === 'apk' || pkgMgr === 'opkg')) {
+				var installCmd = (pkgMgr === 'apk' ? 'apk add ' : 'opkg install ') + item.pkg;
+				actionCell = icons.btn('download', _('Install'), 'cbi-button-action', function() {
+					ui.showModal(_('Installing Package'), [
+						E('p', { 'class': 'spinning' }, installCmd)
+					]);
+					callInstallDep(item.pkg).then(function(res) {
+						ui.hideModal();
+						ui.addNotification(null, E('pre', { 'style': 'white-space:pre-wrap;margin:0;' },
+							(res && res.message) || _('Done')), (res && res.code === 0) ? 'info' : 'error');
+						window.location.reload();
+					}).catch(function(err) {
+						ui.hideModal();
+						ui.addNotification(null, E('p', {}, String(err)), 'error');
+					});
+				}, true);
+			} else {
+				actionCell = E('span', { 'style': 'font-size:12px;opacity:0.75;' }, _('Firmware build-time'));
+			}
+
+			return E('tr', {}, [
+				E('td', { 'style': 'font-weight:600;' }, item.id),
+				E('td', {}, E('code', {}, item.pkg)),
+				E('td', {}, item.ok
+					? icons.badge(true, _('Available'))
+					: icons.badge(false, _('Missing'), item.layer === 'coexist')),
+				E('td', {}, item.note),
+				E('td', {}, actionCell)
+			]);
+		});
+
+		if (extraRows && extraRows.length > 0) {
+			extraRows.forEach(function(r) { rows.push(r); });
+		}
+
+		return icons.card(title, descr, [
+			E('div', { 'class': 'lg-table-wrap' }, [
+				E('table', { 'class': 'lg-table' }, [
+					E('thead', {}, [
+						E('tr', {}, [
+							E('th', {}, _('Component')),
+							E('th', {}, _('Package')),
+							E('th', { 'style': 'width:130px;' }, _('Status')),
+							E('th', {}, _('Purpose')),
+							E('th', { 'style': 'width:140px;' }, _('Action'))
+						])
+					]),
+					E('tbody', {}, rows)
+				])
+			])
+		]);
+	},
+
+	_renderCoexistExtras: function(deps) {
+		var proxy = (deps && deps.proxy) || {};
+		var engines = proxy.engines || [];
+		if (engines.length === 0) {
+			return [E('tr', {}, [
+				E('td', { 'style': 'font-weight:600;' }, 'proxy-coexist'),
+				E('td', {}, E('code', {}, '-')),
+				E('td', {}, E('span', { 'style': 'opacity:0.7;' }, _('Not detected'))),
+				E('td', {}, _('None detected.')),
+				E('td', {}, E('span', { 'style': 'opacity:0.65;' }, '-'))
+			])];
+		}
+
+		return engines.map(function(eng) {
+			var statusCell, noteCell;
+			if (eng === 'nikki') {
+				var mark = proxy.needed_mark || '0x99';
+				statusCell = proxy.nikki_ok
+					? icons.badge(true, _('Bypass configured'))
+					: icons.badge(false, _('Missing mark:') + ' ' + mark, true);
+				noteCell = 'bypass_fwmark: ' + mark;
+			} else if (eng === 'dae' || eng === 'daed') {
+				statusCell = icons.badge(true, _('eBPF Detected'), true);
+				noteCell = _('Set game devices to direct in dae config.');
+			} else {
+				statusCell = icons.badge(true, _('Detected'), true);
+				noteCell = _('Bypass game devices in proxy ACL.');
+			}
+			return E('tr', {}, [
+				E('td', { 'style': 'font-weight:600;' }, eng),
+				E('td', {}, E('code', {}, '/etc/config/' + eng)),
+				E('td', {}, statusCell),
+				E('td', {}, noteCell),
+				E('td', {}, E('span', { 'style': 'font-size:12px;opacity:0.75;' }, _('ACL / Policy')))
+			]);
+		});
+	},
+
+	_buildQuickDeployModalBody: function(pkgMgr) {
+		var isApk = (pkgMgr === 'apk' || !pkgMgr || pkgMgr === 'none');
+		var cmdInstallPrefix = isApk ? 'apk add ' : 'opkg install ';
+		var cmdLocalPkg = isApk ? 'apk add /tmp/leigod-oss-core_*.apk' : 'opkg install /tmp/leigod-oss-core_*.ipk';
+
+		var cmds = [
+			{
+				label: 'leigod-oss-core',
+				note: _('OSS Core (via repo or local /tmp package)'),
+				cmd: isApk
+					? 'apk add leigod-oss-core || ' + cmdLocalPkg
+					: 'opkg install leigod-oss-core || ' + cmdLocalPkg
+			},
+			{
+				label: 'mihomo / sing-box / clash-rs',
+				note: _('Optional TUN frontend for OSS + TUN mode'),
+				cmd: cmdInstallPrefix + 'mihomo'
+			},
+			{
+				label: 'China IP GeoIP',
+				note: _('Fetch and compile /etc/leigod/cn_ip.nft (or import /tmp/china_ip.txt)'),
+				cmd: '/usr/lib/leigod/oss.sh geoip_fetch'
+			},
+			{
+				label: '@Deprecated leigod-acc-bundle',
+				note: _('Install / uninstall closed-source acc-gw to /usr/sbin/leigod'),
+				cmd: '/usr/lib/leigod/core-installer.sh install'
+			}
+		];
+
+		function makeCmdRow(item) {
+			var codeEl = E('code', { 'style': 'flex:1;word-break:break-all;padding:6px 8px;' }, item.cmd);
+			var copyBtn = icons.btn('copy', _('Copy'), 'cbi-button-action', function() {
+				copyText(item.cmd).then(function(ok) {
+					ui.addNotification(null, E('p', {},
+						ok ? (_('Copied:') + ' ' + item.cmd) : _('Clipboard denied; copy manually.')), ok ? 'info' : 'warning');
+				});
+			}, true);
+			return E('tr', {}, [
+				E('td', { 'style': 'font-weight:600;white-space:nowrap;' }, [
+					E('div', {}, item.label),
+					E('div', { 'class': 'lg-help', 'style': 'font-weight:400;margin-top:2px;' }, item.note)
+				]),
+				E('td', {}, E('div', { 'style': 'display:flex;align-items:center;gap:8px;' }, [codeEl, copyBtn]))
+			]);
+		}
+
+		return [
+			E('div', { 'class': 'lg-help', 'style': 'margin-bottom:10px;' },
+				_('Execute via ttyd or SSH.')),
+			E('div', { 'class': 'lg-table-wrap' }, [
+				E('table', { 'class': 'lg-table' }, [
+					E('thead', {}, [
+						E('tr', {}, [
+							E('th', {}, _('Component')),
+							E('th', {}, _('Shell Command'))
+						])
+					]),
+					E('tbody', {}, cmds.map(makeCmdRow))
+				])
+			])
+		];
+	},
+
+	_renderComponentLink: function(name, url) {
+		if (!url) {
+			return E('span', { 'style': 'font-family:monospace;font-weight:600;white-space:nowrap;' }, name);
+		}
+		return E('a', {
+			'href': url,
+			'target': '_blank',
+			'rel': 'noopener',
+			'title': 'GitHub Releases',
+			'style': 'font-family:monospace;font-weight:600;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;'
+		}, [
+			E('span', {}, name),
+			icons.render('external', 12)
+		]);
+	},
+
+	render: function(data) {
+		var self = this;
+		var deps = (data && data[0]) || {};
+		var st = (data && data[1]) || {};
+		var items = deps.items || [];
 		var userspace = items.filter(function(x) { return x.layer === 'userspace'; });
 		var kernel = items.filter(function(x) { return x.layer === 'kernel'; });
 		var coexist = items.filter(function(x) { return x.layer === 'coexist'; });
-		var ready = (deps && deps.mode_ready) || {};
-		var nikki = (deps && deps.nikki) || {};
 
-		return E('div', { 'class': 'cbi-map' }, [
-			E('h2', { 'style': 'display:flex;align-items:center;gap:8px;' }, [
-				icons.render('cpu', 20),
-				E('span', {}, _('Dependencies & Kernel Drivers'))
+		var ossEngines = st.oss_engines || {};
+		var compDefs = [
+			{
+				name: 'leigod-oss-core',
+				role: _('OSS Core (Built-in TPROXY + 5438 Bridge + SNI)'),
+				url: 'https://github.com/leigod-oss/leigod-oss-core/releases'
+			},
+			{
+				name: 'mihomo',
+				role: _('TUN Frontend (Nikki / OpenClash compatible)'),
+				url: 'https://github.com/MetaCubeX/mihomo/releases'
+			},
+			{
+				name: 'sing-box',
+				role: _('TUN Frontend (HomeProxy / PassWall2 compatible)'),
+				url: 'https://github.com/SagerNet/sing-box/releases'
+			},
+			{
+				name: 'clash-rs',
+				role: _('TUN Frontend (Rust low-RAM Clash core)'),
+				url: 'https://github.com/oxi-proxy/clash-rs/releases'
+			}
+		];
+
+		var compRows = compDefs.map(function(def) {
+			var info = ossEngines[def.name] || {};
+			var installed = !!info.installed;
+			var shortVer = installed ? (shortBinVersion(def.name, info.version) || _('Installed')) : _('Not installed');
+			var badge = installed
+				? E('span', { 'title': info.version || shortVer }, [icons.badge(true, shortVer)])
+				: icons.badge(false, _('Not installed'));
+			var pathCell = (installed && info.path)
+				? E('code', {}, info.path)
+				: E('span', { 'style': 'opacity:0.6;' }, '-');
+
+			return E('tr', {}, [
+				E('td', {}, self._renderComponentLink(def.name, def.url)),
+				E('td', {}, def.role),
+				E('td', { 'style': 'white-space:nowrap;' }, badge),
+				E('td', { 'style': 'white-space:nowrap;' }, pathCell)
+			]);
+		});
+
+		// Second-to-last row: China IP GeoIP
+		var geoInstalled = !!st.geoip_installed;
+		var geoBadge = geoInstalled
+			? E('span', { 'title': st.geoip_updated || '' }, [
+				icons.badge(true, (st.geoip_count || 0) + ' CIDR')
+			])
+			: icons.badge(false, _('Not installed'), true);
+		compRows.push(E('tr', {}, [
+			E('td', {}, self._renderComponentLink('China IP GeoIP', 'https://github.com/17mon/china_ip_list')),
+			E('td', {}, _('Direct bypass table for domestic traffic in OSS Core')),
+			E('td', { 'style': 'white-space:nowrap;' }, geoBadge),
+			E('td', { 'style': 'white-space:nowrap;' }, geoInstalled ? E('code', {}, '/etc/leigod/cn_ip.nft') : E('span', { 'style': 'opacity:0.6;' }, '-'))
+		]));
+
+		// Last row: @Deprecated leigod-acc-bundle
+		var stockInstalled = !!st.installed;
+		var stockVer = stockInstalled ? ('v' + (st.version || 'unknown')) : _('Not installed');
+		compRows.push(E('tr', {}, [
+			E('td', { 'style': 'font-family:monospace;font-weight:600;white-space:nowrap;' }, [
+				E('span', { 'style': 'color:#fbbf24;margin-right:6px;font-family:inherit;font-size:12px;' }, '@Deprecated'),
+				E('span', {}, 'leigod-acc-bundle')
 			]),
-			E('div', { 'class': 'cbi-map-descr' },
-				_('Capabilities are verified directly against kernel sysfs/modprobe and runtime binaries. Kernel modules (kmod-*) are tied to firmware vermagic and should be included at firmware build time.')),
+			E('td', {}, _('Official Stock / Companion Core (acc-gw + xdb)')),
+			E('td', { 'style': 'white-space:nowrap;' }, stockInstalled ? icons.badge(true, stockVer) : icons.badge(false, _('Not installed'))),
+			E('td', { 'style': 'white-space:nowrap;' }, stockInstalled ? E('code', {}, '/usr/sbin/leigod') : E('span', { 'style': 'opacity:0.6;' }, '-'))
+		]));
 
-			E('div', { 'class': 'cbi-section' }, [
-				E('h3', {}, _('Mode Readiness Summary')),
-				E('div', { 'style': 'display:flex;flex-wrap:wrap;gap:10px;margin:8px 0;' }, [
-					icons.badge(!!ready.tproxy_iptables, _('TPROXY (iptables-nft)')),
-					icons.badge(!!ready.tproxy_nftables, _('TPROXY (Native nftables)')),
-					icons.badge(!!ready.tun, _('TUN Mode')),
-					icons.badge(!!(deps && deps.fw_ports_ok), _('LAN Ports 5588/6066')),
-					nikki.present
-						? icons.badge(!!nikki.coexist_ok, _('Nikki Bypass') + ' (' + nikki.needed_mark + ')', !nikki.coexist_ok)
-						: E('span', { 'style': 'opacity:0.7;font-size:12px;align-self:center;' }, _('Nikki not installed'))
+		var deployBtn = icons.tipBtn(_('CLI Deploy'), _('CLI Deploy (ttyd / SSH)'), function() {
+			return self._buildQuickDeployModalBody(deps.pkg_mgr);
+		});
+		var notesBtn = icons.tipBtn(_('Tips'), _('Component Spec'), function() {
+			return E('ul', { 'style': 'margin:0;padding-left:18px;font-size:12.5px;line-height:1.7;' }, [
+				E('li', {}, _('System binaries under /usr/bin/ are governed by apk / opkg or external proxy plugins.')),
+				E('li', {}, _('China IP GeoIP resides at /etc/leigod/cn_ip.nft; re-running geoip_fetch overwrites it.')),
+				E('li', {}, _('@Deprecated leigod-acc-bundle extracts to /usr/sbin/leigod/; remove via core-installer.sh uninstall.'))
+			]);
+		});
+		var headActions = E('div', { 'class': 'lg-ctrl-line' }, [deployBtn, notesBtn]);
+
+		var compCard = icons.card(_('Components'), null, [
+			E('div', { 'class': 'lg-table-wrap' }, [
+				E('table', { 'class': 'lg-table' }, [
+					E('thead', {}, [
+						E('tr', {}, [
+							E('th', {}, _('Component')),
+							E('th', {}, _('Role')),
+							E('th', { 'style': 'width:150px;' }, _('Status')),
+							E('th', {}, _('Path'))
+						])
+					]),
+					E('tbody', {}, compRows)
 				])
 			]),
+			E('div', { 'class': 'lg-help', 'style': 'margin-top:10px;' },
+				_('Standard binaries in /usr/bin/ are managed via apk / opkg. Use CLI Deploy for install commands.'))
+		], headActions);
 
-			this._renderGroup(
-				_('Layer 1: User-space Runtime Tools'),
-				_('Pure user-space packages. Can be installed at runtime via apk or opkg when a compatible repository is configured.'),
-				userspace, deps && deps.pkg_mgr),
-
-			this._renderGroup(
-				_('Layer 2: Kernel Drivers (Firmware Build-Time)'),
-				_('Kernel modules depend on exact kernel vermagic. Include these in OpenWrt/LibWrt firmware build config; iptables-legacy is never used.'),
-				kernel, deps && deps.pkg_mgr),
-
-			this._renderGroup(
-				_('Layer 3: Discovery & Coexistence'),
-				_('Required for mobile App SSDP discovery and transparent proxy coexistence.'),
-				coexist, deps && deps.pkg_mgr)
+		return icons.page('cpu', _('Dependencies & Core Management'), null, [
+			this._renderModeReadinessCard(deps),
+			compCard,
+			this._renderGroupCard(_('Layer 1 · User-Space Tools'), null, userspace, deps.pkg_mgr),
+			this._renderGroupCard(_('Layer 2 · Kernel Modules'), null, kernel, deps.pkg_mgr),
+			this._renderGroupCard(_('Layer 3 · Discovery & Proxy'), null, coexist, deps.pkg_mgr, this._renderCoexistExtras(deps))
 		]);
 	},
 

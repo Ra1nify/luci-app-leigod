@@ -3,203 +3,1376 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Language: zh_Hans\n"
 
-msgid "Leigod Accelerator"
-msgstr "雷神加速器"
+msgid "(No match)"
+msgstr "（无匹配）"
 
-msgid "Overview"
-msgstr "总览"
+msgid "-- Empty --"
+msgstr "-- 无账号 --"
 
-msgid "Settings"
-msgstr "设置"
+msgid "-- No match --"
+msgstr "-- 无匹配 --"
 
-msgid "Dependencies"
-msgstr "依赖与驱动"
+msgid "-- Search above --"
+msgstr "-- 先检索游戏 --"
 
-msgid "Logs"
-msgstr "日志"
+msgid "0 devices in active preset"
+msgstr "生效预设无设备 (0)"
 
-msgid "OpenWrt 25.12 (APK / fw4) manager for the Leigod router acceleration engine."
-msgstr "面向 OpenWrt 25.12 (APK / fw4) 的雷神路由器加速引擎管理插件。"
+msgid "1. Routing Mode Effect"
+msgstr "1. 三档分流模式效果"
 
-msgid "Runtime Status"
-msgstr "运行状态"
+msgid "2. TCP Auto-Fallback & Proxy Coexistence Notes"
+msgstr "2. TCP 自动回退与 Proxy 共存边界"
 
-msgid "Core Binary"
-msgstr "加速核心"
+msgid "5438 bridge for TUN."
+msgstr "TUN 前端使用的 5438 协议桥。"
 
-msgid "Installed"
-msgstr "已安装"
+msgid "@Deprecated Companion Mode"
+msgstr "@Deprecated 伴侣模式"
 
-msgid "Not installed"
-msgstr "未安装"
+msgid "@Deprecated leigod-acc-bundle extracts to /usr/sbin/leigod/; remove via core-installer.sh uninstall."
+msgstr "@Deprecated leigod-acc-bundle 解压至 /usr/sbin/leigod/；卸载指令：core-installer.sh uninstall。"
 
-msgid "Daemon Status"
-msgstr "守护进程状态"
+msgid "@Deprecated: Mobile whitelist may cause high ping/loss."
+msgstr "@Deprecated：手机端白名单易漏服导致高延迟/丢包。"
 
-msgid "Running"
-msgstr "运行中"
+msgid "ACL / Policy"
+msgstr "ACL / 策略分流"
 
-msgid "Stopped"
-msgstr "已停止"
+msgid "ACL bypass"
+msgstr "ACL 绕过分流"
 
-msgid "Watchdog Supervisor"
-msgstr "看门狗监督"
+msgid "AI Loss Guard 1"
+msgstr "AI 防丢包一"
 
-msgid "Active"
-msgstr "运行中"
+msgid "AI Loss Guard 2"
+msgstr "AI 防丢包二"
 
-msgid "Web Control Process (TCP 5588)"
-msgstr "Web 控制进程 (TCP 5588)"
+msgid "AI Loss Guard 3"
+msgstr "AI 防丢包三"
 
-msgid "Listening"
-msgstr "监听中"
+msgid "Accelerate game auth & UDP; bypass web & CDN downloads."
+msgstr "加速游戏认证与战局 UDP，网页与下载 CDN 自动绕行。"
 
-msgid "Inactive"
-msgstr "未运行"
+msgid "Accelerated Devices"
+msgstr "加速设备"
+
+msgid "Accelerated Targets"
+msgstr "近期命中目标"
+
+msgid "Accelerating"
+msgstr "加速中"
 
 msgid "Acceleration Mode"
 msgstr "加速模式"
 
-msgid "LAN IPv4 / Active Devices"
-msgstr "LAN IPv4 / 活跃设备"
+msgid "Acceleration Mode Comparison"
+msgstr "加速模式原理与优缺点对比"
 
-msgid "devices"
-msgstr "台设备"
+msgid "Acceleration State"
+msgstr "加速状态"
 
-msgid "workers"
-msgstr "个工作进程"
-
-msgid "Qualcomm NSS (ecm)"
-msgstr "高通 NSS (ecm)"
-
-msgid "Loaded (conntrack flush active)"
-msgstr "已加载（加速启动时自动清理 conntrack）"
-
-msgid "Not loaded"
-msgstr "未加载"
-
-msgid "Nikki / Mihomo Coexistence"
-msgstr "Nikki / Mihomo 共存"
-
-msgid "Not detected"
-msgstr "未检测到"
-
-msgid "Bypass configured"
-msgstr "绕行标记已配置"
-
-msgid "Add"
-msgstr "请添加"
-
-msgid "to Nikki bypass_fwmark"
-msgstr "到 Nikki 的 bypass_fwmark"
-
-msgid "Start"
-msgstr "启动"
-
-msgid "Stop"
-msgstr "停止"
-
-msgid "Restart"
-msgstr "重启"
-
-msgid "Clean Residual Rules"
-msgstr "清理残留规则"
-
-msgid "Core Binary Management"
-msgstr "核心二进制管理"
-
-msgid "Downloads only the proprietary acc-gw binary and ipdatacloud_country.xdb from official CDN with SHA-256 verification, or installs from a local offline bundle."
-msgstr "仅从官方 CDN 拉取闭源 acc-gw 核心与 ipdatacloud_country.xdb（校验 SHA-256），或从本地离线包安装。"
-
-msgid "Offline bundle path:"
-msgstr "离线包路径："
-
-msgid "optional"
-msgstr "可选"
-
-msgid "Skip SHA-256 verification"
-msgstr "跳过 SHA-256 校验"
-
-msgid "Install / Reinstall Core"
-msgstr "安装 / 重装核心"
-
-msgid "Uninstall Core"
-msgstr "卸载核心"
-
-msgid "Accelerator Settings"
-msgstr "加速器设置"
-
-msgid "Enable on Boot"
-msgstr "开机自启"
-
-msgid "TPROXY Firewall Backend"
-msgstr "TPROXY 防火墙后端"
-
-msgid "NSS Conntrack Flush"
-msgstr "NSS 连接追踪清理"
-
-msgid "Log Level"
-msgstr "日志级别"
-
-msgid "Save & Apply"
-msgstr "保存并应用"
-
-msgid "Target mode capabilities satisfied"
-msgstr "目标模式所需驱动与工具已就绪"
-
-msgid "Missing capabilities"
-msgstr "缺少依赖项"
-
-msgid "Dependencies & Kernel Drivers"
-msgstr "依赖与内核驱动"
-
-msgid "Mode Readiness Summary"
-msgstr "模式就绪状态"
-
-msgid "Component"
-msgstr "组件"
-
-msgid "Package"
-msgstr "包名"
-
-msgid "Status"
-msgstr "状态"
-
-msgid "Purpose"
-msgstr "用途"
-
-msgid "Action"
-msgstr "操作"
-
-msgid "Available"
-msgstr "可用"
-
-msgid "Missing"
-msgstr "缺失"
-
-msgid "Ready"
-msgstr "已就绪"
-
-msgid "Install"
-msgstr "安装"
-
-msgid "Firmware build-time"
-msgstr "固件构建期编入"
+msgid "Acceleration mode applied"
+msgstr "加速模式已应用"
 
 msgid "Accelerator Logs"
 msgstr "加速器日志"
 
-msgid "Lines:"
-msgstr "行数："
+msgid "Account & Timer"
+msgstr "账号与时长"
+
+msgid "Account Instances"
+msgstr "账号实例"
+
+msgid "Account added/updated: "
+msgstr "账号已添加/更新："
+
+msgid "Account removed."
+msgstr "账号实例已移除。"
+
+msgid "Action"
+msgstr "操作"
+
+msgid "Action Needed"
+msgstr "需处理"
+
+msgid "Actions"
+msgstr "操作"
+
+msgid "Activate"
+msgstr "激活"
+
+msgid "Active"
+msgstr "运行中"
+
+msgid "Active Devices"
+msgstr "当前设备"
+
+msgid "Active device preset updated."
+msgstr "当前激活设备预设已更新。"
+
+msgid "Active game preset updated."
+msgstr "当前激活游戏预设已更新。"
+
+msgid "Active tunnel — read-only."
+msgstr "隧道运行中 — 只读锁定。"
+
+msgid "Add & Select"
+msgstr "添加并勾选"
+
+msgid "Add Account"
+msgstr "添加账号"
+
+msgid "Add Offline MAC"
+msgstr "手动添加 MAC"
+
+msgid "App Binding"
+msgstr "手机端绑定状态"
+
+msgid "App discovery and control"
+msgstr "伴侣 App 发现与控制端口"
+
+msgid "Apply"
+msgstr "应用"
+
+msgid "Applying Settings"
+msgstr "正在应用设置"
+
+msgid "Authenticate"
+msgstr "鉴权登录"
+
+msgid "Auto"
+msgstr "自动"
+
+msgid "Auto (Smart Best)"
+msgstr "智能模式（自动最优）"
+
+msgid "Auto-Pause Timer on Stop"
+msgstr "停止加速自动暂停计时"
+
+msgid "Auto-Stop on Idle Tunnel"
+msgstr "隧道无流量自动停止"
+
+msgid "Available"
+msgstr "可用"
+
+msgid "Base Core"
+msgstr "基础核心"
+
+msgid "Behavior"
+msgstr "行为与预期效果"
+
+msgid "Best For"
+msgstr "适用场景"
+
+msgid "Bound"
+msgstr "已绑定"
+
+msgid "Broad UDP/ICMP compatibility"
+msgstr "UDP/ICMP 兼容性好"
+
+msgid "Built-in TPROXY."
+msgstr "独立内置 TPROXY 直通。"
+
+msgid "Bypass Cache"
+msgstr "绕行缓存"
+
+msgid "Bypass China IP & Fake-IP; accelerate all other overseas traffic."
+msgstr "绕过国内 IP 与 Fake-IP，其余海外流量全加速。"
+
+msgid "Bypass configured"
+msgstr "已配置绕过"
+
+msgid "Bypass game devices in proxy ACL."
+msgstr "在代理 ACL 中绕过加速设备。"
+
+msgid "Bypasses China IP & 198.18.0.0/15 Fake-IP; routes all other overseas traffic via Leigod."
+msgstr "绕过国内 IP 与 198.18.0.0/15 Fake-IP，其余海外流量全走雷神。"
+
+msgid "CLI Deploy"
+msgstr "终端部署"
+
+msgid "CLI Deploy (ttyd / SSH)"
+msgstr "终端部署指令 (ttyd / SSH)"
+
+msgid "Cancel"
+msgstr "取消"
+
+msgid "Cancel Edit"
+msgstr "取消编辑"
+
+msgid "Capability Matrix"
+msgstr "模式能力矩阵"
+
+msgid "Central Line"
+msgstr "中部专线"
+
+msgid "China IP GeoIP"
+msgstr "国内 IP 分流表"
+
+msgid "China IP GeoIP missing"
+msgstr "缺少国内 IP 分流表"
+
+msgid "China IP GeoIP resides at /etc/leigod/cn_ip.nft; re-running geoip_fetch overwrites it."
+msgstr "China IP GeoIP 位于 /etc/leigod/cn_ip.nft；重复执行 geoip_fetch 即覆写更新。"
+
+msgid "Clean"
+msgstr "无冲突"
+
+msgid "Clean Residual Rules"
+msgstr "清理残留规则"
+
+msgid "Cleaning Residual State"
+msgstr "正在清理残留规则"
+
+msgid "Clear"
+msgstr "清除"
+
+msgid "Clipboard denied; copy manually."
+msgstr "剪贴板受限，手动复制。"
+
+msgid "Close"
+msgstr "关闭"
+
+msgid "Cloud lrs1 + TLS SNI/Host sniffing on 80/443; non-game web, UDP/443 QUIC, and CDN downloads bypass to direct / lower Proxy while raw game UDP & game TCP accelerate."
+msgstr "结合云端 lrs1 与 80/443 首包 SNI/Host 嗅探：游戏认证、非 443 游戏 TCP 与裸 IP 战局 UDP 走雷神加速；普通网页、UDP/443 QUIC 与游戏下载 CDN 自动绕行直连或下层 Proxy。"
+
+msgid "Component"
+msgstr "组件"
+
+msgid "Component Spec"
+msgstr "组件规范"
+
+msgid "Components"
+msgstr "核心组件"
+
+msgid "Configure in Settings"
+msgstr "前往设置"
+
+msgid "Cons"
+msgstr "缺点"
+
+msgid "Consoles (PS5 / Switch / Xbox)"
+msgstr "纯游戏主机（PS5 / Switch / Xbox）"
+
+msgid "Control Mode"
+msgstr "控制模式"
+
+msgid "Control Mode Details"
+msgstr "控制模式说明"
+
+msgid "Control Mode:"
+msgstr "控制模式："
+
+msgid "Controlled by Leigod Mobile App. App pushes an outdated IP whitelist that misses overseas game servers and causes high ping/packet loss; bound to Stock Core only."
+msgstr "由雷神手机 App 联动下发配置，固定绑定官方核心；因手机端白名单陈旧且易漏掉海外游戏服，可能导致高延迟与丢包。"
+
+msgid "Copied:"
+msgstr "已复制："
+
+msgid "Copy"
+msgstr "复制"
+
+msgid "Core"
+msgstr "核心"
+
+msgid "Core Engine"
+msgstr "核心引擎"
+
+msgid "Core Engine Comparison"
+msgstr "核心引擎对比"
+
+msgid "Core Installer Log"
+msgstr "核心安装日志"
+
+msgid "Core Process"
+msgstr "核心进程"
+
+msgid "Core engine updated"
+msgstr "核心引擎已更新"
+
+msgid "Country Code"
+msgstr "国家/地区区号"
+
+msgid "Custom Allow Domains"
+msgstr "自定义加速域名"
+
+msgid "Custom Bypass Domains"
+msgstr "自定义绕行域名"
+
+msgid "Custom MAC Entry"
+msgstr "手动录入 MAC"
+
+msgid "Cutoff:"
+msgstr "空载截止："
+
+msgid "Daemon Log"
+msgstr "守护日志"
+
+msgid "Daemon Log (acc_daemon.log)"
+msgstr "守护进程日志 (acc_daemon.log)"
+
+msgid "Daemon Off"
+msgstr "守护离线"
+
+msgid "Data Plane:"
+msgstr "数据面："
+
+msgid "Delegated to Leigod Mobile App (TCP 5588 / UDP 6066)."
+msgstr "控制权移交雷神移动端（TCP 5588 / UDP 6066）。"
+
+msgid "Delete"
+msgstr "删除"
+
+msgid "Delete Device Preset"
+msgstr "删除设备预设"
+
+msgid "Delete Game Preset"
+msgstr "删除游戏预设"
+
+msgid "Delete preset"
+msgstr "删除预设"
+
+msgid "Dependencies"
+msgstr "依赖与驱动"
+
+msgid "Dependencies & Core Management"
+msgstr "依赖与核心管理"
+
+msgid "Details"
+msgstr "说明详情"
+
+msgid "Detected"
+msgstr "已检测到"
+
+msgid "Detected:"
+msgstr "已检测到："
+
+msgid "Device Name"
+msgstr "设备名称"
+
+msgid "Device Preset"
+msgstr "设备预设"
+
+msgid "Device Presets"
+msgstr "设备预设"
+
+msgid "Device preset deleted."
+msgstr "设备预设已删除。"
+
+msgid "Devices"
+msgstr "设备"
+
+msgid "Direct bypass table for domestic traffic in OSS Core"
+msgstr "OSS 核心国内流量直连分流表"
+
+msgid "Discovery Port"
+msgstr "发现端口"
+
+msgid "Done"
+msgstr "完成"
+
+msgid "Edit"
+msgstr "编辑"
+
+msgid "Editing"
+msgstr "正在编辑"
+
+msgid "Editing preset:"
+msgstr "正在编辑预设："
+
+msgid "Effect"
+msgstr "作用与预期效果"
+
+msgid "Effect & Notes"
+msgstr "作用与说明"
+
+msgid "Effective only under OSS + TUN."
+msgstr "仅 OSS + TUN 模式生效。"
+
+msgid "Egress Node"
+msgstr "出口节点"
+
+msgid "Emulate Mode"
+msgstr "模拟模式"
+
+msgid "Enable on Boot"
+msgstr "开机自启"
+
+msgid "Enables Smart lrs1 + SNI routing, built-in TPROXY, or TUN bridge; fixes cross-region routing drift."
+msgstr "提供云端 lrs1 + SNI 智能分流、内置 TPROXY 与 TUN 协议桥，解决跨区匹配漂移。"
+
+msgid "Execute via ttyd or SSH."
+msgstr "于 ttyd 或 SSH 终端执行："
+
+msgid "Executing..."
+msgstr "执行中..."
+
+msgid "Failed to activate preset"
+msgstr "切换生效预设失败"
+
+msgid "Failed to apply mode"
+msgstr "应用加速模式失败"
+
+msgid "Failed to apply settings"
+msgstr "保存设置失败"
+
+msgid "Failed to delete preset"
+msgstr "删除预设失败"
+
+msgid "Failed to generate QR code"
+msgstr "生成登录二维码失败"
+
+msgid "Failed to load game catalog"
+msgstr "加载游戏目录失败"
+
+msgid "Failed to load human verification script."
+msgstr "人机验证脚本加载失败。"
+
+msgid "Failed to refresh game catalog"
+msgstr "刷新游戏清单失败"
+
+msgid "Failed to save device preset"
+msgstr "保存设备预设失败"
+
+msgid "Failed to save preset"
+msgstr "保存游戏预设失败"
+
+msgid "Failed to send SMS code"
+msgstr "发送短信验证码失败"
+
+msgid "Failed to switch core"
+msgstr "切换核心失败"
+
+msgid "Failed to switch mode"
+msgstr "切换模式失败"
+
+msgid "Fallback IPv4"
+msgstr "兜底 IPv4 地址"
+
+msgid "Fallback Nodes"
+msgstr "备选节点"
+
+msgid "Fetch and compile /etc/leigod/cn_ip.nft (or import /tmp/china_ip.txt)"
+msgstr "在线拉取并生成 /etc/leigod/cn_ip.nft（或导入 /tmp/china_ip.txt）"
 
 msgid "Filter keyword..."
 msgstr "关键字过滤..."
 
+msgid "Firewall Backend"
+msgstr "防火墙后端"
+
+msgid "Firmware build-time"
+msgstr "固件构建期编入"
+
+msgid "Flush NSS flows when ecm is loaded."
+msgstr "ecm 加载时驱逐硬件流表。"
+
+msgid "Force all non-LAN traffic via Leigod."
+msgstr "除局域网外全流量强制走雷神。"
+
+msgid "Forces all non-LAN traffic via Leigod. May slow domestic sites or break filtered web domains."
+msgstr "除局域网外全流量强制走雷神。可能导致国内站点变慢、下载限速或部分网页被节点拦截。"
+
+msgid "Game"
+msgstr "游戏"
+
+msgid "Game Index"
+msgstr "游戏索引"
+
+msgid "Game Preset"
+msgstr "游戏预设"
+
+msgid "Game Presets"
+msgstr "游戏预设"
+
+msgid "Game and region required."
+msgstr "未指定游戏与区服。"
+
+msgid "Game catalog updated:"
+msgstr "游戏清单已更新："
+
+msgid "Game preset deleted."
+msgstr "游戏预设已删除。"
+
+msgid "Game preset saved and activated."
+msgstr "游戏预设已保存并设为当前激活。"
+
+msgid "Generating QR code..."
+msgstr "正在生成二维码..."
+
+msgid "GeoIP Overseas Mode"
+msgstr "GeoIP 海外模式"
+
+msgid "Get Code"
+msgstr "获取验证码"
+
+msgid "Global Mode"
+msgstr "全局强制模式"
+
+msgid "Halt tunnel and pause timer after idle threshold."
+msgstr "隧道空载超时后自动停机并冻结计时。"
+
+msgid "Higher CPU overhead than TPROXY"
+msgstr "CPU 开销高于 TPROXY"
+
+msgid "Human verification component unavailable."
+msgstr "人机验证组件不可用。"
+
+msgid "IP Details"
+msgstr "IP 明细"
+
+msgid "IP Geolocation"
+msgstr "IP 归属地"
+
+msgid "Idle"
+msgstr "空载"
+
+msgid "Idle Timeout"
+msgstr "无流量判定时长"
+
+msgid "Idle · Daemon On"
+msgstr "空载 · 守护就绪"
+
+msgid "In Smart mode, Fake-IP (198.18.0.0/15) on TCP 80/443 is resolved inside the 5438 tunnel via SNI, and UDP/443 QUIC passes through to lower Proxies."
+msgstr "智能模式下，TCP 80/443 命中的 Fake-IP (198.18.0.0/15) 会按嗅探到的 SNI 在 5438 隧道内重新解析真实 IP；UDP/443 QUIC 直接放行给下层 Proxy。"
+
+msgid "Inactive"
+msgstr "未运行"
+
+msgid "Indexed:"
+msgstr "已索引："
+
+msgid "Inspect in Logs"
+msgstr "日志透视"
+
+msgid "Install"
+msgstr "安装"
+
+msgid "Install / uninstall closed-source acc-gw to /usr/sbin/leigod"
+msgstr "安装 / 卸载官方闭源核心至 /usr/sbin/leigod"
+
+msgid "Installed"
+msgstr "已安装"
+
+msgid "Installing Package"
+msgstr "正在安装软件包"
+
+msgid "Invalid"
+msgstr "已失效"
+
+msgid "Invalid MAC format (aa:bb:cc:dd:ee:ff)."
+msgstr "MAC 格式无效（aa:bb:cc:dd:ee:ff）。"
+
+msgid "LAN Devices"
+msgstr "局域网设备"
+
+msgid "LAN Discovery Ports"
+msgstr "局域网发现端口"
+
+msgid "LAN IPv4"
+msgstr "LAN IPv4"
+
+msgid "Launch daemon at boot."
+msgstr "随系统启动。"
+
+msgid "Layer 1 · User-Space Tools"
+msgstr "Layer 1 · 用户态工具"
+
+msgid "Layer 2 · Kernel Modules"
+msgstr "Layer 2 · 内核模块"
+
+msgid "Layer 3 · Discovery & Proxy"
+msgstr "Layer 3 · 发现与代理共存"
+
+msgid "Leigod Accelerator"
+msgstr "雷神加速器"
+
+msgid "Limitation: Rare games that resolve domain names first and then send non-443 UDP to Fake-IP may still be affected by another Proxy's Fake-IP mode. If matchmaking drifts or disconnects, switch the other Proxy to Redir-Host, bypass the device MAC in that Proxy, or disable other Proxy accelerators."
+msgstr "局限性（冷门场景）：极少数先查域名再向解析结果发非 443 UDP 的游戏仍可能受其他 Proxy 的 Fake-IP 模式干扰。如遇匹配漂移或掉线，建议将其他 Proxy 切为 Redir-Host、在其规则中绕行加速设备 MAC，或关闭其他 Proxy 加速器。"
+
+msgid "Line"
+msgstr "线路"
+
+msgid "Lines:"
+msgstr "行数："
+
+msgid "Loading..."
+msgstr "加载中..."
+
+msgid "Local Line"
+msgstr "本地专线"
+
+msgid "Local MD5 digest before dispatch."
+msgstr "本地 MD5 摘要传输。"
+
+msgid "Locked to Stock Core under Companion Mode."
+msgstr "伴侣模式强制绑定官方核心。"
+
+msgid "Log Level"
+msgstr "日志级别"
+
+msgid "Login failed"
+msgstr "登录失败"
+
+msgid "Logs"
+msgstr "日志"
+
+msgid "MAC Address"
+msgstr "MAC 地址"
+
+msgid "MAC-bound; dynamic LAN IP resolution."
+msgstr "MAC 绑定；动态解析局域网 IP。"
+
+msgid "Manage in Dependencies"
+msgstr "前往依赖管理"
+
+msgid "Mapped IP:"
+msgstr "当前映射 IP："
+
+msgid "Matched:"
+msgstr "匹配结果："
+
+msgid "Mechanism"
+msgstr "转发机制"
+
+msgid "Missing"
+msgstr "缺失"
+
+msgid "Missing mark:"
+msgstr "缺少标记："
+
+msgid "Mobile App"
+msgstr "手机 App"
+
+msgid "Mobile Number"
+msgstr "手机号"
+
+msgid "Mobile number"
+msgstr "手机号"
+
+msgid "Mobile number required."
+msgstr "缺少手机号。"
+
+msgid "Mode"
+msgstr "模式"
+
+msgid "Mode & Engine"
+msgstr "模式与引擎"
+
+msgid "Mode 1"
+msgstr "模式一"
+
+msgid "Mode 10"
+msgstr "模式十"
+
+msgid "Mode 2"
+msgstr "模式二"
+
+msgid "Mode 3"
+msgstr "模式三"
+
+msgid "Mode 4"
+msgstr "模式四"
+
+msgid "Mode 5"
+msgstr "模式五"
+
+msgid "Mode 6"
+msgstr "模式六"
+
+msgid "Mode 7"
+msgstr "模式七"
+
+msgid "Mode 8"
+msgstr "模式八"
+
+msgid "Mode 9"
+msgstr "模式九"
+
+msgid "Mode updated"
+msgstr "模式已切换"
+
+msgid "Native fw4 nft set without iptables translation"
+msgstr "原生 fw4 nft 集合，无 iptables 转换层"
+
+msgid "Native nftables"
+msgstr "原生 nftables"
+
+msgid "New preset (unsaved)"
+msgstr "新建预设（未保存）"
+
+msgid "Nikki missing bypass_fwmark:"
+msgstr "Nikki bypass_fwmark 缺少标记："
+
+msgid "No Game Preset"
+msgstr "未创建游戏预设"
+
+msgid "No Game Preset selected."
+msgstr "未选择游戏预设。"
+
+msgid "No IP mapped yet"
+msgstr "未解析 IP"
+
+msgid "No LAN devices detected."
+msgstr "未检测到局域网设备。"
+
+msgid "No TUN engine installed"
+msgstr "未检测到已安装的 TUN 引擎"
+
+msgid "No device presets"
+msgstr "无设备预设"
+
+msgid "No devices"
+msgstr "无设备"
+
+msgid "No devices in active Device Preset."
+msgstr "生效设备预设为空。"
+
+msgid "No devices in active preset"
+msgstr "生效设备预设为空"
+
+msgid "No game presets"
+msgstr "无游戏预设"
+
+msgid "No game presets."
+msgstr "无游戏预设。"
+
+msgid "No matching devices."
+msgstr "无匹配设备。"
+
+msgid "No presets defined. Select targets below to save."
+msgstr "无预设。勾选下方目标后保存。"
+
+msgid "No server lines loaded."
+msgstr "无可用线路。"
+
+msgid "No valid Emulate account"
+msgstr "未登录有效模拟账号"
+
+msgid "No valid Emulate account."
+msgstr "无有效模拟账号。"
+
+msgid "Non-unique names allowed; indexed by internal ID."
+msgstr "允许重名；按内部 ID 索引。"
+
+msgid "None"
+msgstr "无"
+
+msgid "None detected."
+msgstr "未检出。"
+
+msgid "North Line"
+msgstr "北方专线"
+
+msgid "Not bound"
+msgstr "未绑定"
+
+msgid "Not detected"
+msgstr "未检测到"
+
+msgid "Not installed"
+msgstr "未安装"
+
+msgid "Not installed (China IPs will not bypass)"
+msgstr "未安装（国内流量不会自动直连）"
+
+msgid "Not loaded"
+msgstr "未加载"
+
+msgid "Not signed in"
+msgstr "未登录"
+
+msgid "Not signed in."
+msgstr "未鉴权登录。"
+
+msgid "OSS Core"
+msgstr "OSS 核心"
+
+msgid "OSS Core (Built-in TPROXY + 5438 Bridge + SNI)"
+msgstr "OSS 基础核心（内置 TPROXY 直通 + 5438 协议桥 + SNI 分流）"
+
+msgid "OSS Core (via repo or local /tmp package)"
+msgstr "OSS 核心（走软件源或本地 /tmp 安装包）"
+
+msgid "OSS Core Log"
+msgstr "OSS 核心日志"
+
+msgid "OSS Core scope; effective on next start."
+msgstr "仅限 OSS 核心；下次启动生效。"
+
+msgid "OSS Routing"
+msgstr "OSS 分流统计"
+
+msgid "OSS Routing Mode"
+msgstr "OSS 分流模式"
+
+msgid "OSS Stack"
+msgstr "OSS 运行栈"
+
+msgid "OSS TUN Frontend Engine"
+msgstr "OSS TUN 前端引擎"
+
+msgid "Off"
+msgstr "关闭"
+
+msgid "Official Stock / Companion Core (acc-gw + xdb)"
+msgstr "官方闭源核心（acc-gw + xdb，伴侣模式使用）"
+
+msgid "Official closed-source engine; required only for @Deprecated Companion Mode."
+msgstr "官方闭源核心；仅 @Deprecated 伴侣模式或需要兼容官方行为时使用。"
+
+msgid "Offline"
+msgstr "离线"
+
+msgid "Opening human verification..."
+msgstr "正在拉起人机验证..."
+
+msgid "Operation completed"
+msgstr "操作已完成"
+
+msgid "Operation failed"
+msgstr "操作失败"
+
+msgid "Optional TUN frontend for OSS + TUN mode"
+msgstr "OSS + TUN 模式可选前端引擎"
+
+msgid "Optional preset name"
+msgstr "预设名称（可选）"
+
+msgid "Other Lines"
+msgstr "其他专线"
+
+msgid "Override to accelerate in Smart mode."
+msgstr "智能模式下强制加速。"
+
+msgid "Override to bypass in Smart mode."
+msgstr "智能模式下强制绕行。"
+
+msgid "Overview"
+msgstr "总览"
+
+msgid "Overwrite"
+msgstr "覆写继续"
+
+msgid "PC / mixed-use devices"
+msgstr "电脑 / 游戏与网页混用设备"
+
+msgid "PC Account"
+msgstr "PC 账号"
+
+msgid "Package"
+msgstr "包名"
+
+msgid "Password"
+msgstr "密码"
+
+msgid "Password required."
+msgstr "缺少密码。"
+
+msgid "Path"
+msgstr "路径"
+
+msgid "Pause Timer"
+msgstr "暂停计时"
+
+msgid "Pause quota on acceleration stop."
+msgstr "停用加速时冻结计时。"
+
+msgid "Pausing Timer"
+msgstr "正在暂停计时"
+
+msgid "Ping Lines"
+msgstr "线路测速"
+
+msgid "Plugin"
+msgstr "插件独立"
+
+msgid "Prerequisites Missing:"
+msgstr "前置缺失："
+
+msgid "Preset Name"
+msgstr "预设名称"
+
+msgid "Preset name"
+msgstr "预设名称"
+
+msgid "Preset name required."
+msgstr "缺少预设名称。"
+
+msgid "Primary Node IP:Port"
+msgstr "主出口节点 IP:Port"
+
+msgid "Probe"
+msgstr "探活"
+
+msgid "Probe complete."
+msgstr "探活完成。"
+
+msgid "Probing Accounts"
+msgstr "正在探活账号"
+
+msgid "Probing Server Latency"
+msgstr "正在测量线路延迟"
+
+msgid "Process Output"
+msgstr "进程输出"
+
+msgid "Pros"
+msgstr "优点"
+
+msgid "Proxy Coexistence"
+msgstr "Proxy 共存"
+
+msgid "Purpose"
+msgstr "用途"
+
+msgid "QR Code"
+msgstr "扫码登录"
+
+msgid "QR expired."
+msgstr "二维码失效。"
+
+msgid "Qualcomm NSS (ecm)"
+msgstr "高通 NSS (ecm)"
+
+msgid "Qualcomm NSS Conntrack Flush"
+msgstr "高通 NSS Conntrack 流驱逐"
+
+msgid "Quota:"
+msgstr "余量："
+
+msgid "Read-only"
+msgstr "只读"
+
+msgid "Ready"
+msgstr "已就绪"
+
 msgid "Refresh"
 msgstr "刷新"
 
-msgid "Watchdog & Core Output"
-msgstr "看门狗与核心日志"
+msgid "Refresh Game Catalog"
+msgstr "刷新游戏清单"
 
-msgid "Filtered System Log (logread)"
-msgstr "过滤后的系统日志 (logread)"
+msgid "Refresh QR"
+msgstr "刷新二维码"
+
+msgid "Refreshing Game Catalog"
+msgstr "正在刷新游戏清单"
+
+msgid "Region"
+msgstr "区服"
+
+msgid "Region / Area"
+msgstr "区服 / 地区"
+
+msgid "Region:"
+msgstr "归属区域："
+
+msgid "Remove"
+msgstr "移除"
+
+msgid "Remove Account"
+msgstr "移除账号"
+
+msgid "Remove account"
+msgstr "移除账号"
+
+msgid "Replay 0-byte dropped TCP direct / via Proxy (15m TTL)."
+msgstr "TCP 零字节阻断自动回落直连 / 下层 Proxy（缓存 15m）。"
+
+msgid "Request SMS code first."
+msgstr "需先获取短信验证码。"
+
+msgid "Requirements"
+msgstr "依赖要求"
+
+msgid "Requires iptables-nft and iptables-mod-tproxy"
+msgstr "依赖 iptables-nft 与 iptables-mod-tproxy"
+
+msgid "Requires kmod-nft-socket & kmod-nft-tproxy"
+msgstr "依赖 kmod-nft-socket 与 kmod-nft-tproxy"
+
+msgid "Requires leigod-acc-bundle."
+msgstr "依赖 leigod-acc-bundle。"
+
+msgid "Requires leigod-oss-core & China GeoIP."
+msgstr "依赖 leigod-oss-core 与国内 IP 分流表。"
+
+msgid "Requires leigod-oss-core."
+msgstr "依赖 leigod-oss-core。"
+
+msgid "Requires mihomo / sing-box / clash-rs via apk / opkg."
+msgstr "需通过 apk / opkg 部署 mihomo / sing-box / clash-rs。"
+
+msgid "Resolving..."
+msgstr "正在查询..."
+
+msgid "Restart"
+msgstr "重启"
+
+msgid "Restart Service"
+msgstr "重启服务"
+
+msgid "Restarting Service"
+msgstr "正在重启服务"
+
+msgid "Resume Timer"
+msgstr "恢复计时"
+
+msgid "Resuming Timer"
+msgstr "正在恢复计时"
+
+msgid "Role"
+msgstr "用途"
+
+msgid "Routing & Coexistence Spec"
+msgstr "分流与共存规范"
+
+msgid "Routing & Fallback"
+msgstr "分流与回退"
+
+msgid "Running"
+msgstr "运行中"
+
+msgid "Runtime & Control"
+msgstr "运行与控制"
+
+msgid "SMS Code"
+msgstr "验证码登录"
+
+msgid "SMS code"
+msgstr "验证码"
+
+msgid "SMS code required."
+msgstr "缺少验证码。"
+
+msgid "SMS code sent."
+msgstr "短信验证码已发送。"
+
+msgid "SMS login failed"
+msgstr "验证码登录失败"
+
+msgid "SMS verification required."
+msgstr "需完成短信校验。"
+
+msgid "Satisfied"
+msgstr "已就绪"
+
+msgid "Save"
+msgstr "保存"
+
+msgid "Save Device Preset"
+msgstr "保存设备预设"
+
+msgid "Save Over Current"
+msgstr "保存覆盖当前预设"
+
+msgid "Save Settings"
+msgstr "保存设置"
+
+msgid "Save as Game Preset"
+msgstr "保存为游戏预设"
+
+msgid "Save as New Preset"
+msgstr "存为新预设"
+
+msgid "Saved"
+msgstr "已保存"
+
+msgid "Saving Device Preset"
+msgstr "正在保存设备预设"
+
+msgid "Scan via WeChat / Leigod App."
+msgstr "使用微信或雷神 App 扫码。"
+
+msgid "Scanned. Confirm on mobile."
+msgstr "已扫码，待移动端确认。"
+
+msgid "Scope"
+msgstr "作用域"
+
+msgid "Search"
+msgstr "搜索"
+
+msgid "Search Game"
+msgstr "搜索游戏"
+
+msgid "Search game name..."
+msgstr "输入游戏名称..."
+
+msgid "Search name, MAC, or mapped IP..."
+msgstr "搜索名称、MAC 或 IP..."
+
+msgid "Security verification required"
+msgstr "触发安全风控校验"
+
+msgid "Select"
+msgstr "勾选"
+
+msgid "Select All"
+msgstr "全选"
+
+msgid "Selected"
+msgstr "已选"
+
+msgid "Selected devices:"
+msgstr "已选设备数："
+
+msgid "Sending SMS code..."
+msgstr "正在发送短信验证码..."
+
+msgid "Server Line"
+msgstr "加速线路"
+
+msgid "Set Active"
+msgstr "设为生效"
+
+msgid "Set game devices to direct in dae config."
+msgstr "在 dae 配置中将加速设备设为 direct。"
+
+msgid "Settings"
+msgstr "设置"
+
+msgid "Settings applied"
+msgstr "设置已保存并生效"
+
+msgid "Shell Command"
+msgstr "执行命令"
+
+msgid "Showing"
+msgstr "显示"
+
+msgid "Sign In"
+msgstr "登录"
+
+msgid "Signing in..."
+msgstr "正在登录..."
+
+msgid "Smart"
+msgstr "智能推荐"
+
+msgid "Smart Game Mode"
+msgstr "智能游戏精确模式"
+
+msgid "Smart Game Mode (Recommended)"
+msgstr "智能游戏精确模式（推荐）"
+
+msgid "Source:"
+msgstr "日志源："
+
+msgid "South Line"
+msgstr "华南专线"
+
+msgid "Southeast Line"
+msgstr "东南专线"
+
+msgid "Southwest Line"
+msgstr "西南专线"
+
+msgid "Stable with acc-gw; supports NSS flush & hot-update"
+msgstr "与 acc-gw 兼容性最稳；支持 NSS 驱逐与热追加"
+
+msgid "Standard binaries in /usr/bin/ are managed via apk / opkg. Use CLI Deploy for install commands."
+msgstr "/usr/bin/ 标准二进制由 apk / opkg 管理；点击「终端部署」获取指令。"
+
+msgid "Start"
+msgstr "启动"
+
+msgid "Start Acceleration"
+msgstr "启动加速"
+
+msgid "Start Service"
+msgstr "启动服务"
+
+msgid "Starting Acceleration"
+msgstr "正在启动加速"
+
+msgid "Starting Service"
+msgstr "正在启动服务"
+
+msgid "State"
+msgstr "状态"
+
+msgid "Status"
+msgstr "状态"
+
+msgid "Stock Core"
+msgstr "官方核心"
+
+msgid "Stop"
+msgstr "停止"
+
+msgid "Stop Acceleration"
+msgstr "停止加速"
+
+msgid "Stop Service"
+msgstr "停止服务"
+
+msgid "Stopped"
+msgstr "已停止"
+
+msgid "Stopping Acceleration"
+msgstr "正在停止加速"
+
+msgid "Stopping Service"
+msgstr "正在停止服务"
+
+msgid "Strict region troubleshooting"
+msgstr "排查锁区问题"
+
+msgid "Switch failed"
+msgstr "切换账号失败"
+
+msgid "Switched account"
+msgstr "已切换账号"
+
+msgid "Switching Core Engine"
+msgstr "正在切换核心引擎"
+
+msgid "Switching Mode"
+msgstr "正在切换模式"
+
+msgid "Syslog (logread)"
+msgstr "系统日志 (logread)"
+
+msgid "System"
+msgstr "系统复用"
+
+msgid "System & Maintenance"
+msgstr "系统与维护"
+
+msgid "System & Process Logs"
+msgstr "进程与系统日志"
+
+msgid "System binaries under /usr/bin/ are governed by apk / opkg or external proxy plugins."
+msgstr "leigod-oss-core、mihomo、sing-box、clash-rs 均由 apk / opkg 或代理插件维护于 /usr/bin/。"
+
+msgid "TCP Auto-Fallback"
+msgstr "TCP 阻断自动回退"
+
+msgid "TCP Auto-Fallback only retries TCP connections rejected or dropped with 0 bytes returned (15-min cache). UDP battle packets are never rolled back to avoid session IP change and mid-match disconnects."
+msgstr "TCP 自动回退仅在握手被拒或返回 0 字节秒断时重放首包并记忆 15 分钟；不对游戏战局 UDP 做回滚，避免中途变更出口 IP 导致对局掉线。"
+
+msgid "TUN Frontend (HomeProxy / PassWall2 compatible)"
+msgstr "TUN 前端（兼容 HomeProxy / PassWall2）"
+
+msgid "TUN Frontend (Nikki / OpenClash compatible)"
+msgstr "TUN 前端（兼容 Nikki / OpenClash）"
+
+msgid "TUN Frontend (Rust low-RAM Clash core)"
+msgstr "TUN 前端（Rust 低内存 Clash 内核）"
+
+msgid "TUN Frontend Engine"
+msgstr "TUN 前端引擎"
+
+msgid "Target Scope"
+msgstr "伴侣目标"
+
+msgid "Target:"
+msgstr "目标预设："
+
+msgid "Timer & Idle Guard"
+msgstr "计时与空载守护"
+
+msgid "Timer Paused"
+msgstr "计时冻结"
+
+msgid "Timer Running"
+msgstr "计费中"
+
+msgid "Tips"
+msgstr "说明"
+
+msgid "Traffic"
+msgstr "流量计量"
+
+msgid "Tunnel Egress"
+msgstr "出口隧道"
+
+msgid "Tunnel Inspection"
+msgstr "隧道透视"
+
+msgid "Tunnel Log (acc_PC.log)"
+msgstr "隧道日志 (acc_PC.log)"
+
+msgid "Tunnel Status"
+msgstr "隧道状态"
+
+msgid "Unnamed"
+msgstr "未命名"
+
+msgid "Unsaved Changes"
+msgstr "未保存改动"
+
+msgid "Unsaved changes"
+msgstr "有未保存改动"
+
+msgid "Unsaved selection changes will be overwritten. Proceed?"
+msgstr "未保存的勾选变更将被覆写。"
+
+msgid "Update Preset"
+msgstr "更新预设"
+
+msgid "Uses PC credentials and full PC game/region/line catalog. Supports OSS Core and Stock Core."
+msgstr "使用 PC 端凭证与全量游戏/区服/线路库，支持 OSS Core 与官方 Stock Core。"
+
+msgid "Valid"
+msgstr "有效"
+
+msgid "Verification cancelled."
+msgstr "人机验证终止。"
+
+msgid "Virtual NIC"
+msgstr "虚拟网卡"
+
+msgid "[INVALID]"
+msgstr "[无效]"
+
+msgid "devices"
+msgstr "台设备"
+
+msgid "devices to preset:"
+msgstr "台设备到预设："
+
+msgid "eBPF Detected"
+msgstr "检测到 eBPF 代理"
+
+msgid "inet tproxy_table via nft_tproxy & nft_socket"
+msgstr "原生 inet tproxy_table (nft_tproxy / nft_socket)"
+
+msgid "leigod-acc-bundle missing"
+msgstr "缺少 leigod-acc-bundle"
+
+msgid "leigod-oss-core missing"
+msgstr "缺少 leigod-oss-core"
+
+msgid "leigod-oss-core not installed"
+msgstr "未安装 leigod-oss-core"
+
+msgid "minutes"
+msgstr "分钟"
+
+msgid "missing (TUN)"
+msgstr "未安装 (TUN)"
+
+msgid "optional"
+msgstr "可选"
+
+msgid "presets"
+msgstr "个预设"
+
+msgid "running"
+msgstr "运行中"
+
+msgid "timeout"
+msgstr "超时"
+
+msgid "total"
+msgstr "累计"
+
+msgid "tun_* virtual NIC + policy tables 101-105"
+msgstr "tun_* 虚拟网卡 + 101-105 号策略路由表"
+
+msgid "xt_TPROXY + ipset + GAMEACC chain"
+msgstr "xt_TPROXY + ipset + GAMEACC 链"
