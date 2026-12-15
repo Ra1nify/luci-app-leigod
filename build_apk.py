@@ -26,7 +26,7 @@ import time
 import urllib.request
 
 TEXT_EXTENSIONS = {".sh", ".js", ".json", ".po", ".ini", ".sha256", ".txt", ".md", ".uc"}
-TEXT_BASENAMES = {"leigod", "99-leigod", "luci.leigod"}
+TEXT_BASENAMES = {"leigod", "99-leigod", "luci.leigod", "99-luci-app-leigod"}
 DEFAULT_CDN_BASE = "http://119.3.40.126/router_plugin_new"
 DEFAULT_SIGN_KEY = os.path.join("dev", "leigod-apk.rsa")
 
@@ -294,6 +294,7 @@ def collect_luci_package_inputs(src_root: str) -> tuple:
         ("usr/lib/leigod/client.uc", "root/usr/lib/leigod/client.uc", 0o755),
         ("etc/init.d/leigod", "root/etc/init.d/leigod", 0o755),
         ("etc/hotplug.d/firewall/99-leigod", "root/etc/hotplug.d/firewall/99-leigod", 0o644),
+        ("etc/uci-defaults/99-luci-app-leigod", "root/etc/uci-defaults/99-luci-app-leigod", 0o755),
         ("etc/config/leigod", "root/etc/config/leigod", 0o644),
         ("lib/upgrade/keep.d/luci-app-leigod", "root/lib/upgrade/keep.d/luci-app-leigod", 0o644),
         ("usr/share/luci/i18n/luci-app-leigod.en.po", "po/en/luci-app-leigod.po", 0o644),
