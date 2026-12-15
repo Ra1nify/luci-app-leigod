@@ -3,17 +3,1376 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Language: en\n"
 
-msgid "Leigod Accelerator"
-msgstr "Leigod Accelerator"
+msgid "(No match)"
+msgstr "(No match)"
 
-msgid "Overview"
-msgstr "Overview"
+msgid "-- Empty --"
+msgstr "-- Empty --"
 
-msgid "Settings"
-msgstr "Settings"
+msgid "-- No match --"
+msgstr "-- No match --"
+
+msgid "-- Search above --"
+msgstr "-- Search above --"
+
+msgid "0 devices in active preset"
+msgstr "0 devices in active preset"
+
+msgid "1. Routing Mode Effect"
+msgstr "1. Routing Mode Effect"
+
+msgid "2. TCP Auto-Fallback & Proxy Coexistence Notes"
+msgstr "2. TCP Auto-Fallback & Proxy Coexistence Notes"
+
+msgid "5438 bridge for TUN."
+msgstr "5438 bridge for TUN."
+
+msgid "@Deprecated Companion Mode"
+msgstr "@Deprecated Companion Mode"
+
+msgid "@Deprecated leigod-acc-bundle extracts to /usr/sbin/leigod/; remove via core-installer.sh uninstall."
+msgstr "@Deprecated leigod-acc-bundle extracts to /usr/sbin/leigod/; remove via core-installer.sh uninstall."
+
+msgid "@Deprecated: Mobile whitelist may cause high ping/loss."
+msgstr "@Deprecated: Mobile whitelist may cause high ping/loss."
+
+msgid "ACL / Policy"
+msgstr "ACL / Policy"
+
+msgid "ACL bypass"
+msgstr "ACL bypass"
+
+msgid "AI Loss Guard 1"
+msgstr "AI Loss Guard 1"
+
+msgid "AI Loss Guard 2"
+msgstr "AI Loss Guard 2"
+
+msgid "AI Loss Guard 3"
+msgstr "AI Loss Guard 3"
+
+msgid "Accelerate game auth & UDP; bypass web & CDN downloads."
+msgstr "Accelerate game auth & UDP; bypass web & CDN downloads."
+
+msgid "Accelerated Devices"
+msgstr "Accelerated Devices"
+
+msgid "Accelerated Targets"
+msgstr "Accelerated Targets"
+
+msgid "Accelerating"
+msgstr "Accelerating"
+
+msgid "Acceleration Mode"
+msgstr "Acceleration Mode"
+
+msgid "Acceleration Mode Comparison"
+msgstr "Acceleration Mode Comparison"
+
+msgid "Acceleration State"
+msgstr "Acceleration State"
+
+msgid "Acceleration mode applied"
+msgstr "Acceleration mode applied"
+
+msgid "Accelerator Logs"
+msgstr "Accelerator Logs"
+
+msgid "Account & Timer"
+msgstr "Account & Timer"
+
+msgid "Account Instances"
+msgstr "Account Instances"
+
+msgid "Account added/updated: "
+msgstr "Account added/updated: "
+
+msgid "Account removed."
+msgstr "Account removed."
+
+msgid "Action"
+msgstr "Action"
+
+msgid "Action Needed"
+msgstr "Action Needed"
+
+msgid "Actions"
+msgstr "Actions"
+
+msgid "Activate"
+msgstr "Activate"
+
+msgid "Active"
+msgstr "Active"
+
+msgid "Active Devices"
+msgstr "Active Devices"
+
+msgid "Active device preset updated."
+msgstr "Active device preset updated."
+
+msgid "Active game preset updated."
+msgstr "Active game preset updated."
+
+msgid "Active tunnel — read-only."
+msgstr "Active tunnel — read-only."
+
+msgid "Add & Select"
+msgstr "Add & Select"
+
+msgid "Add Account"
+msgstr "Add Account"
+
+msgid "Add Offline MAC"
+msgstr "Add Offline MAC"
+
+msgid "App Binding"
+msgstr "App Binding"
+
+msgid "App discovery and control"
+msgstr "App discovery and control"
+
+msgid "Apply"
+msgstr "Apply"
+
+msgid "Applying Settings"
+msgstr "Applying Settings"
+
+msgid "Authenticate"
+msgstr "Authenticate"
+
+msgid "Auto"
+msgstr "Auto"
+
+msgid "Auto (Smart Best)"
+msgstr "Auto (Smart Best)"
+
+msgid "Auto-Pause Timer on Stop"
+msgstr "Auto-Pause Timer on Stop"
+
+msgid "Auto-Stop on Idle Tunnel"
+msgstr "Auto-Stop on Idle Tunnel"
+
+msgid "Available"
+msgstr "Available"
+
+msgid "Base Core"
+msgstr "Base Core"
+
+msgid "Behavior"
+msgstr "Behavior"
+
+msgid "Best For"
+msgstr "Best For"
+
+msgid "Bound"
+msgstr "Bound"
+
+msgid "Broad UDP/ICMP compatibility"
+msgstr "Broad UDP/ICMP compatibility"
+
+msgid "Built-in TPROXY."
+msgstr "Built-in TPROXY."
+
+msgid "Bypass Cache"
+msgstr "Bypass Cache"
+
+msgid "Bypass China IP & Fake-IP; accelerate all other overseas traffic."
+msgstr "Bypass China IP & Fake-IP; accelerate all other overseas traffic."
+
+msgid "Bypass configured"
+msgstr "Bypass configured"
+
+msgid "Bypass game devices in proxy ACL."
+msgstr "Bypass game devices in proxy ACL."
+
+msgid "Bypasses China IP & 198.18.0.0/15 Fake-IP; routes all other overseas traffic via Leigod."
+msgstr "Bypasses China IP & 198.18.0.0/15 Fake-IP; routes all other overseas traffic via Leigod."
+
+msgid "CLI Deploy"
+msgstr "CLI Deploy"
+
+msgid "CLI Deploy (ttyd / SSH)"
+msgstr "CLI Deploy (ttyd / SSH)"
+
+msgid "Cancel"
+msgstr "Cancel"
+
+msgid "Cancel Edit"
+msgstr "Cancel Edit"
+
+msgid "Capability Matrix"
+msgstr "Capability Matrix"
+
+msgid "Central Line"
+msgstr "Central Line"
+
+msgid "China IP GeoIP"
+msgstr "China IP GeoIP"
+
+msgid "China IP GeoIP missing"
+msgstr "China IP GeoIP missing"
+
+msgid "China IP GeoIP resides at /etc/leigod/cn_ip.nft; re-running geoip_fetch overwrites it."
+msgstr "China IP GeoIP resides at /etc/leigod/cn_ip.nft; re-running geoip_fetch overwrites it."
+
+msgid "Clean"
+msgstr "Clean"
+
+msgid "Clean Residual Rules"
+msgstr "Clean Residual Rules"
+
+msgid "Cleaning Residual State"
+msgstr "Cleaning Residual State"
+
+msgid "Clear"
+msgstr "Clear"
+
+msgid "Clipboard denied; copy manually."
+msgstr "Clipboard denied; copy manually."
+
+msgid "Close"
+msgstr "Close"
+
+msgid "Cloud lrs1 + TLS SNI/Host sniffing on 80/443; non-game web, UDP/443 QUIC, and CDN downloads bypass to direct / lower Proxy while raw game UDP & game TCP accelerate."
+msgstr "Cloud lrs1 + TLS SNI/Host sniffing on 80/443; non-game web, UDP/443 QUIC, and CDN downloads bypass to direct / lower Proxy while raw game UDP & game TCP accelerate."
+
+msgid "Component"
+msgstr "Component"
+
+msgid "Component Spec"
+msgstr "Component Spec"
+
+msgid "Components"
+msgstr "Components"
+
+msgid "Configure in Settings"
+msgstr "Configure in Settings"
+
+msgid "Cons"
+msgstr "Cons"
+
+msgid "Consoles (PS5 / Switch / Xbox)"
+msgstr "Consoles (PS5 / Switch / Xbox)"
+
+msgid "Control Mode"
+msgstr "Control Mode"
+
+msgid "Control Mode Details"
+msgstr "Control Mode Details"
+
+msgid "Control Mode:"
+msgstr "Control Mode:"
+
+msgid "Controlled by Leigod Mobile App. App pushes an outdated IP whitelist that misses overseas game servers and causes high ping/packet loss; bound to Stock Core only."
+msgstr "Controlled by Leigod Mobile App. App pushes an outdated IP whitelist that misses overseas game servers and causes high ping/packet loss; bound to Stock Core only."
+
+msgid "Copied:"
+msgstr "Copied:"
+
+msgid "Copy"
+msgstr "Copy"
+
+msgid "Core"
+msgstr "Core"
+
+msgid "Core Engine"
+msgstr "Core Engine"
+
+msgid "Core Engine Comparison"
+msgstr "Core Engine Comparison"
+
+msgid "Core Installer Log"
+msgstr "Core Installer Log"
+
+msgid "Core Process"
+msgstr "Core Process"
+
+msgid "Core engine updated"
+msgstr "Core engine updated"
+
+msgid "Country Code"
+msgstr "Country Code"
+
+msgid "Custom Allow Domains"
+msgstr "Custom Allow Domains"
+
+msgid "Custom Bypass Domains"
+msgstr "Custom Bypass Domains"
+
+msgid "Custom MAC Entry"
+msgstr "Custom MAC Entry"
+
+msgid "Cutoff:"
+msgstr "Cutoff:"
+
+msgid "Daemon Log"
+msgstr "Daemon Log"
+
+msgid "Daemon Log (acc_daemon.log)"
+msgstr "Daemon Log (acc_daemon.log)"
+
+msgid "Daemon Off"
+msgstr "Daemon Off"
+
+msgid "Data Plane:"
+msgstr "Data Plane:"
+
+msgid "Delegated to Leigod Mobile App (TCP 5588 / UDP 6066)."
+msgstr "Delegated to Leigod Mobile App (TCP 5588 / UDP 6066)."
+
+msgid "Delete"
+msgstr "Delete"
+
+msgid "Delete Device Preset"
+msgstr "Delete Device Preset"
+
+msgid "Delete Game Preset"
+msgstr "Delete Game Preset"
+
+msgid "Delete preset"
+msgstr "Delete preset"
 
 msgid "Dependencies"
 msgstr "Dependencies"
 
+msgid "Dependencies & Core Management"
+msgstr "Dependencies & Core Management"
+
+msgid "Details"
+msgstr "Details"
+
+msgid "Detected"
+msgstr "Detected"
+
+msgid "Detected:"
+msgstr "Detected:"
+
+msgid "Device Name"
+msgstr "Device Name"
+
+msgid "Device Preset"
+msgstr "Device Preset"
+
+msgid "Device Presets"
+msgstr "Device Presets"
+
+msgid "Device preset deleted."
+msgstr "Device preset deleted."
+
+msgid "Devices"
+msgstr "Devices"
+
+msgid "Direct bypass table for domestic traffic in OSS Core"
+msgstr "Direct bypass table for domestic traffic in OSS Core"
+
+msgid "Discovery Port"
+msgstr "Discovery Port"
+
+msgid "Done"
+msgstr "Done"
+
+msgid "Edit"
+msgstr "Edit"
+
+msgid "Editing"
+msgstr "Editing"
+
+msgid "Editing preset:"
+msgstr "Editing preset:"
+
+msgid "Effect"
+msgstr "Effect"
+
+msgid "Effect & Notes"
+msgstr "Effect & Notes"
+
+msgid "Effective only under OSS + TUN."
+msgstr "Effective only under OSS + TUN."
+
+msgid "Egress Node"
+msgstr "Egress Node"
+
+msgid "Emulate Mode"
+msgstr "Emulate Mode"
+
+msgid "Enable on Boot"
+msgstr "Enable on Boot"
+
+msgid "Enables Smart lrs1 + SNI routing, built-in TPROXY, or TUN bridge; fixes cross-region routing drift."
+msgstr "Enables Smart lrs1 + SNI routing, built-in TPROXY, or TUN bridge; fixes cross-region routing drift."
+
+msgid "Execute via ttyd or SSH."
+msgstr "Execute via ttyd or SSH."
+
+msgid "Executing..."
+msgstr "Executing..."
+
+msgid "Failed to activate preset"
+msgstr "Failed to activate preset"
+
+msgid "Failed to apply mode"
+msgstr "Failed to apply mode"
+
+msgid "Failed to apply settings"
+msgstr "Failed to apply settings"
+
+msgid "Failed to delete preset"
+msgstr "Failed to delete preset"
+
+msgid "Failed to generate QR code"
+msgstr "Failed to generate QR code"
+
+msgid "Failed to load game catalog"
+msgstr "Failed to load game catalog"
+
+msgid "Failed to load human verification script."
+msgstr "Failed to load human verification script."
+
+msgid "Failed to refresh game catalog"
+msgstr "Failed to refresh game catalog"
+
+msgid "Failed to save device preset"
+msgstr "Failed to save device preset"
+
+msgid "Failed to save preset"
+msgstr "Failed to save preset"
+
+msgid "Failed to send SMS code"
+msgstr "Failed to send SMS code"
+
+msgid "Failed to switch core"
+msgstr "Failed to switch core"
+
+msgid "Failed to switch mode"
+msgstr "Failed to switch mode"
+
+msgid "Fallback IPv4"
+msgstr "Fallback IPv4"
+
+msgid "Fallback Nodes"
+msgstr "Fallback Nodes"
+
+msgid "Fetch and compile /etc/leigod/cn_ip.nft (or import /tmp/china_ip.txt)"
+msgstr "Fetch and compile /etc/leigod/cn_ip.nft (or import /tmp/china_ip.txt)"
+
+msgid "Filter keyword..."
+msgstr "Filter keyword..."
+
+msgid "Firewall Backend"
+msgstr "Firewall Backend"
+
+msgid "Firmware build-time"
+msgstr "Firmware build-time"
+
+msgid "Flush NSS flows when ecm is loaded."
+msgstr "Flush NSS flows when ecm is loaded."
+
+msgid "Force all non-LAN traffic via Leigod."
+msgstr "Force all non-LAN traffic via Leigod."
+
+msgid "Forces all non-LAN traffic via Leigod. May slow domestic sites or break filtered web domains."
+msgstr "Forces all non-LAN traffic via Leigod. May slow domestic sites or break filtered web domains."
+
+msgid "Game"
+msgstr "Game"
+
+msgid "Game Index"
+msgstr "Game Index"
+
+msgid "Game Preset"
+msgstr "Game Preset"
+
+msgid "Game Presets"
+msgstr "Game Presets"
+
+msgid "Game and region required."
+msgstr "Game and region required."
+
+msgid "Game catalog updated:"
+msgstr "Game catalog updated:"
+
+msgid "Game preset deleted."
+msgstr "Game preset deleted."
+
+msgid "Game preset saved and activated."
+msgstr "Game preset saved and activated."
+
+msgid "Generating QR code..."
+msgstr "Generating QR code..."
+
+msgid "GeoIP Overseas Mode"
+msgstr "GeoIP Overseas Mode"
+
+msgid "Get Code"
+msgstr "Get Code"
+
+msgid "Global Mode"
+msgstr "Global Mode"
+
+msgid "Halt tunnel and pause timer after idle threshold."
+msgstr "Halt tunnel and pause timer after idle threshold."
+
+msgid "Higher CPU overhead than TPROXY"
+msgstr "Higher CPU overhead than TPROXY"
+
+msgid "Human verification component unavailable."
+msgstr "Human verification component unavailable."
+
+msgid "IP Details"
+msgstr "IP Details"
+
+msgid "IP Geolocation"
+msgstr "IP Geolocation"
+
+msgid "Idle"
+msgstr "Idle"
+
+msgid "Idle Timeout"
+msgstr "Idle Timeout"
+
+msgid "Idle · Daemon On"
+msgstr "Idle · Daemon On"
+
+msgid "In Smart mode, Fake-IP (198.18.0.0/15) on TCP 80/443 is resolved inside the 5438 tunnel via SNI, and UDP/443 QUIC passes through to lower Proxies."
+msgstr "In Smart mode, Fake-IP (198.18.0.0/15) on TCP 80/443 is resolved inside the 5438 tunnel via SNI, and UDP/443 QUIC passes through to lower Proxies."
+
+msgid "Inactive"
+msgstr "Inactive"
+
+msgid "Indexed:"
+msgstr "Indexed:"
+
+msgid "Inspect in Logs"
+msgstr "Inspect in Logs"
+
+msgid "Install"
+msgstr "Install"
+
+msgid "Install / uninstall closed-source acc-gw to /usr/sbin/leigod"
+msgstr "Install / uninstall closed-source acc-gw to /usr/sbin/leigod"
+
+msgid "Installed"
+msgstr "Installed"
+
+msgid "Installing Package"
+msgstr "Installing Package"
+
+msgid "Invalid"
+msgstr "Invalid"
+
+msgid "Invalid MAC format (aa:bb:cc:dd:ee:ff)."
+msgstr "Invalid MAC format (aa:bb:cc:dd:ee:ff)."
+
+msgid "LAN Devices"
+msgstr "LAN Devices"
+
+msgid "LAN Discovery Ports"
+msgstr "LAN Discovery Ports"
+
+msgid "LAN IPv4"
+msgstr "LAN IPv4"
+
+msgid "Launch daemon at boot."
+msgstr "Launch daemon at boot."
+
+msgid "Layer 1 · User-Space Tools"
+msgstr "Layer 1 · User-Space Tools"
+
+msgid "Layer 2 · Kernel Modules"
+msgstr "Layer 2 · Kernel Modules"
+
+msgid "Layer 3 · Discovery & Proxy"
+msgstr "Layer 3 · Discovery & Proxy"
+
+msgid "Leigod Accelerator"
+msgstr "Leigod Accelerator"
+
+msgid "Limitation: Rare games that resolve domain names first and then send non-443 UDP to Fake-IP may still be affected by another Proxy's Fake-IP mode. If matchmaking drifts or disconnects, switch the other Proxy to Redir-Host, bypass the device MAC in that Proxy, or disable other Proxy accelerators."
+msgstr "Limitation: Rare games that resolve domain names first and then send non-443 UDP to Fake-IP may still be affected by another Proxy's Fake-IP mode. If matchmaking drifts or disconnects, switch the other Proxy to Redir-Host, bypass the device MAC in that Proxy, or disable other Proxy accelerators."
+
+msgid "Line"
+msgstr "Line"
+
+msgid "Lines:"
+msgstr "Lines:"
+
+msgid "Loading..."
+msgstr "Loading..."
+
+msgid "Local Line"
+msgstr "Local Line"
+
+msgid "Local MD5 digest before dispatch."
+msgstr "Local MD5 digest before dispatch."
+
+msgid "Locked to Stock Core under Companion Mode."
+msgstr "Locked to Stock Core under Companion Mode."
+
+msgid "Log Level"
+msgstr "Log Level"
+
+msgid "Login failed"
+msgstr "Login failed"
+
 msgid "Logs"
 msgstr "Logs"
+
+msgid "MAC Address"
+msgstr "MAC Address"
+
+msgid "MAC-bound; dynamic LAN IP resolution."
+msgstr "MAC-bound; dynamic LAN IP resolution."
+
+msgid "Manage in Dependencies"
+msgstr "Manage in Dependencies"
+
+msgid "Mapped IP:"
+msgstr "Mapped IP:"
+
+msgid "Matched:"
+msgstr "Matched:"
+
+msgid "Mechanism"
+msgstr "Mechanism"
+
+msgid "Missing"
+msgstr "Missing"
+
+msgid "Missing mark:"
+msgstr "Missing mark:"
+
+msgid "Mobile App"
+msgstr "Mobile App"
+
+msgid "Mobile Number"
+msgstr "Mobile Number"
+
+msgid "Mobile number"
+msgstr "Mobile number"
+
+msgid "Mobile number required."
+msgstr "Mobile number required."
+
+msgid "Mode"
+msgstr "Mode"
+
+msgid "Mode & Engine"
+msgstr "Mode & Engine"
+
+msgid "Mode 1"
+msgstr "Mode 1"
+
+msgid "Mode 10"
+msgstr "Mode 10"
+
+msgid "Mode 2"
+msgstr "Mode 2"
+
+msgid "Mode 3"
+msgstr "Mode 3"
+
+msgid "Mode 4"
+msgstr "Mode 4"
+
+msgid "Mode 5"
+msgstr "Mode 5"
+
+msgid "Mode 6"
+msgstr "Mode 6"
+
+msgid "Mode 7"
+msgstr "Mode 7"
+
+msgid "Mode 8"
+msgstr "Mode 8"
+
+msgid "Mode 9"
+msgstr "Mode 9"
+
+msgid "Mode updated"
+msgstr "Mode updated"
+
+msgid "Native fw4 nft set without iptables translation"
+msgstr "Native fw4 nft set without iptables translation"
+
+msgid "Native nftables"
+msgstr "Native nftables"
+
+msgid "New preset (unsaved)"
+msgstr "New preset (unsaved)"
+
+msgid "Nikki missing bypass_fwmark:"
+msgstr "Nikki missing bypass_fwmark:"
+
+msgid "No Game Preset"
+msgstr "No Game Preset"
+
+msgid "No Game Preset selected."
+msgstr "No Game Preset selected."
+
+msgid "No IP mapped yet"
+msgstr "No IP mapped yet"
+
+msgid "No LAN devices detected."
+msgstr "No LAN devices detected."
+
+msgid "No TUN engine installed"
+msgstr "No TUN engine installed"
+
+msgid "No device presets"
+msgstr "No device presets"
+
+msgid "No devices"
+msgstr "No devices"
+
+msgid "No devices in active Device Preset."
+msgstr "No devices in active Device Preset."
+
+msgid "No devices in active preset"
+msgstr "No devices in active preset"
+
+msgid "No game presets"
+msgstr "No game presets"
+
+msgid "No game presets."
+msgstr "No game presets."
+
+msgid "No matching devices."
+msgstr "No matching devices."
+
+msgid "No presets defined. Select targets below to save."
+msgstr "No presets defined. Select targets below to save."
+
+msgid "No server lines loaded."
+msgstr "No server lines loaded."
+
+msgid "No valid Emulate account"
+msgstr "No valid Emulate account"
+
+msgid "No valid Emulate account."
+msgstr "No valid Emulate account."
+
+msgid "Non-unique names allowed; indexed by internal ID."
+msgstr "Non-unique names allowed; indexed by internal ID."
+
+msgid "None"
+msgstr "None"
+
+msgid "None detected."
+msgstr "None detected."
+
+msgid "North Line"
+msgstr "North Line"
+
+msgid "Not bound"
+msgstr "Not bound"
+
+msgid "Not detected"
+msgstr "Not detected"
+
+msgid "Not installed"
+msgstr "Not installed"
+
+msgid "Not installed (China IPs will not bypass)"
+msgstr "Not installed (China IPs will not bypass)"
+
+msgid "Not loaded"
+msgstr "Not loaded"
+
+msgid "Not signed in"
+msgstr "Not signed in"
+
+msgid "Not signed in."
+msgstr "Not signed in."
+
+msgid "OSS Core"
+msgstr "OSS Core"
+
+msgid "OSS Core (Built-in TPROXY + 5438 Bridge + SNI)"
+msgstr "OSS Core (Built-in TPROXY + 5438 Bridge + SNI)"
+
+msgid "OSS Core (via repo or local /tmp package)"
+msgstr "OSS Core (via repo or local /tmp package)"
+
+msgid "OSS Core Log"
+msgstr "OSS Core Log"
+
+msgid "OSS Core scope; effective on next start."
+msgstr "OSS Core scope; effective on next start."
+
+msgid "OSS Routing"
+msgstr "OSS Routing"
+
+msgid "OSS Routing Mode"
+msgstr "OSS Routing Mode"
+
+msgid "OSS Stack"
+msgstr "OSS Stack"
+
+msgid "OSS TUN Frontend Engine"
+msgstr "OSS TUN Frontend Engine"
+
+msgid "Off"
+msgstr "Off"
+
+msgid "Official Stock / Companion Core (acc-gw + xdb)"
+msgstr "Official Stock / Companion Core (acc-gw + xdb)"
+
+msgid "Official closed-source engine; required only for @Deprecated Companion Mode."
+msgstr "Official closed-source engine; required only for @Deprecated Companion Mode."
+
+msgid "Offline"
+msgstr "Offline"
+
+msgid "Opening human verification..."
+msgstr "Opening human verification..."
+
+msgid "Operation completed"
+msgstr "Operation completed"
+
+msgid "Operation failed"
+msgstr "Operation failed"
+
+msgid "Optional TUN frontend for OSS + TUN mode"
+msgstr "Optional TUN frontend for OSS + TUN mode"
+
+msgid "Optional preset name"
+msgstr "Optional preset name"
+
+msgid "Other Lines"
+msgstr "Other Lines"
+
+msgid "Override to accelerate in Smart mode."
+msgstr "Override to accelerate in Smart mode."
+
+msgid "Override to bypass in Smart mode."
+msgstr "Override to bypass in Smart mode."
+
+msgid "Overview"
+msgstr "Overview"
+
+msgid "Overwrite"
+msgstr "Overwrite"
+
+msgid "PC / mixed-use devices"
+msgstr "PC / mixed-use devices"
+
+msgid "PC Account"
+msgstr "PC Account"
+
+msgid "Package"
+msgstr "Package"
+
+msgid "Password"
+msgstr "Password"
+
+msgid "Password required."
+msgstr "Password required."
+
+msgid "Path"
+msgstr "Path"
+
+msgid "Pause Timer"
+msgstr "Pause Timer"
+
+msgid "Pause quota on acceleration stop."
+msgstr "Pause quota on acceleration stop."
+
+msgid "Pausing Timer"
+msgstr "Pausing Timer"
+
+msgid "Ping Lines"
+msgstr "Ping Lines"
+
+msgid "Plugin"
+msgstr "Plugin"
+
+msgid "Prerequisites Missing:"
+msgstr "Prerequisites Missing:"
+
+msgid "Preset Name"
+msgstr "Preset Name"
+
+msgid "Preset name"
+msgstr "Preset name"
+
+msgid "Preset name required."
+msgstr "Preset name required."
+
+msgid "Primary Node IP:Port"
+msgstr "Primary Node IP:Port"
+
+msgid "Probe"
+msgstr "Probe"
+
+msgid "Probe complete."
+msgstr "Probe complete."
+
+msgid "Probing Accounts"
+msgstr "Probing Accounts"
+
+msgid "Probing Server Latency"
+msgstr "Probing Server Latency"
+
+msgid "Process Output"
+msgstr "Process Output"
+
+msgid "Pros"
+msgstr "Pros"
+
+msgid "Proxy Coexistence"
+msgstr "Proxy Coexistence"
+
+msgid "Purpose"
+msgstr "Purpose"
+
+msgid "QR Code"
+msgstr "QR Code"
+
+msgid "QR expired."
+msgstr "QR expired."
+
+msgid "Qualcomm NSS (ecm)"
+msgstr "Qualcomm NSS (ecm)"
+
+msgid "Qualcomm NSS Conntrack Flush"
+msgstr "Qualcomm NSS Conntrack Flush"
+
+msgid "Quota:"
+msgstr "Quota:"
+
+msgid "Read-only"
+msgstr "Read-only"
+
+msgid "Ready"
+msgstr "Ready"
+
+msgid "Refresh"
+msgstr "Refresh"
+
+msgid "Refresh Game Catalog"
+msgstr "Refresh Game Catalog"
+
+msgid "Refresh QR"
+msgstr "Refresh QR"
+
+msgid "Refreshing Game Catalog"
+msgstr "Refreshing Game Catalog"
+
+msgid "Region"
+msgstr "Region"
+
+msgid "Region / Area"
+msgstr "Region / Area"
+
+msgid "Region:"
+msgstr "Region:"
+
+msgid "Remove"
+msgstr "Remove"
+
+msgid "Remove Account"
+msgstr "Remove Account"
+
+msgid "Remove account"
+msgstr "Remove account"
+
+msgid "Replay 0-byte dropped TCP direct / via Proxy (15m TTL)."
+msgstr "Replay 0-byte dropped TCP direct / via Proxy (15m TTL)."
+
+msgid "Request SMS code first."
+msgstr "Request SMS code first."
+
+msgid "Requirements"
+msgstr "Requirements"
+
+msgid "Requires iptables-nft and iptables-mod-tproxy"
+msgstr "Requires iptables-nft and iptables-mod-tproxy"
+
+msgid "Requires kmod-nft-socket & kmod-nft-tproxy"
+msgstr "Requires kmod-nft-socket & kmod-nft-tproxy"
+
+msgid "Requires leigod-acc-bundle."
+msgstr "Requires leigod-acc-bundle."
+
+msgid "Requires leigod-oss-core & China GeoIP."
+msgstr "Requires leigod-oss-core & China GeoIP."
+
+msgid "Requires leigod-oss-core."
+msgstr "Requires leigod-oss-core."
+
+msgid "Requires mihomo / sing-box / clash-rs via apk / opkg."
+msgstr "Requires mihomo / sing-box / clash-rs via apk / opkg."
+
+msgid "Resolving..."
+msgstr "Resolving..."
+
+msgid "Restart"
+msgstr "Restart"
+
+msgid "Restart Service"
+msgstr "Restart Service"
+
+msgid "Restarting Service"
+msgstr "Restarting Service"
+
+msgid "Resume Timer"
+msgstr "Resume Timer"
+
+msgid "Resuming Timer"
+msgstr "Resuming Timer"
+
+msgid "Role"
+msgstr "Role"
+
+msgid "Routing & Coexistence Spec"
+msgstr "Routing & Coexistence Spec"
+
+msgid "Routing & Fallback"
+msgstr "Routing & Fallback"
+
+msgid "Running"
+msgstr "Running"
+
+msgid "Runtime & Control"
+msgstr "Runtime & Control"
+
+msgid "SMS Code"
+msgstr "SMS Code"
+
+msgid "SMS code"
+msgstr "SMS code"
+
+msgid "SMS code required."
+msgstr "SMS code required."
+
+msgid "SMS code sent."
+msgstr "SMS code sent."
+
+msgid "SMS login failed"
+msgstr "SMS login failed"
+
+msgid "SMS verification required."
+msgstr "SMS verification required."
+
+msgid "Satisfied"
+msgstr "Satisfied"
+
+msgid "Save"
+msgstr "Save"
+
+msgid "Save Device Preset"
+msgstr "Save Device Preset"
+
+msgid "Save Over Current"
+msgstr "Save Over Current"
+
+msgid "Save Settings"
+msgstr "Save Settings"
+
+msgid "Save as Game Preset"
+msgstr "Save as Game Preset"
+
+msgid "Save as New Preset"
+msgstr "Save as New Preset"
+
+msgid "Saved"
+msgstr "Saved"
+
+msgid "Saving Device Preset"
+msgstr "Saving Device Preset"
+
+msgid "Scan via WeChat / Leigod App."
+msgstr "Scan via WeChat / Leigod App."
+
+msgid "Scanned. Confirm on mobile."
+msgstr "Scanned. Confirm on mobile."
+
+msgid "Scope"
+msgstr "Scope"
+
+msgid "Search"
+msgstr "Search"
+
+msgid "Search Game"
+msgstr "Search Game"
+
+msgid "Search game name..."
+msgstr "Search game name..."
+
+msgid "Search name, MAC, or mapped IP..."
+msgstr "Search name, MAC, or mapped IP..."
+
+msgid "Security verification required"
+msgstr "Security verification required"
+
+msgid "Select"
+msgstr "Select"
+
+msgid "Select All"
+msgstr "Select All"
+
+msgid "Selected"
+msgstr "Selected"
+
+msgid "Selected devices:"
+msgstr "Selected devices:"
+
+msgid "Sending SMS code..."
+msgstr "Sending SMS code..."
+
+msgid "Server Line"
+msgstr "Server Line"
+
+msgid "Set Active"
+msgstr "Set Active"
+
+msgid "Set game devices to direct in dae config."
+msgstr "Set game devices to direct in dae config."
+
+msgid "Settings"
+msgstr "Settings"
+
+msgid "Settings applied"
+msgstr "Settings applied"
+
+msgid "Shell Command"
+msgstr "Shell Command"
+
+msgid "Showing"
+msgstr "Showing"
+
+msgid "Sign In"
+msgstr "Sign In"
+
+msgid "Signing in..."
+msgstr "Signing in..."
+
+msgid "Smart"
+msgstr "Smart"
+
+msgid "Smart Game Mode"
+msgstr "Smart Game Mode"
+
+msgid "Smart Game Mode (Recommended)"
+msgstr "Smart Game Mode (Recommended)"
+
+msgid "Source:"
+msgstr "Source:"
+
+msgid "South Line"
+msgstr "South Line"
+
+msgid "Southeast Line"
+msgstr "Southeast Line"
+
+msgid "Southwest Line"
+msgstr "Southwest Line"
+
+msgid "Stable with acc-gw; supports NSS flush & hot-update"
+msgstr "Stable with acc-gw; supports NSS flush & hot-update"
+
+msgid "Standard binaries in /usr/bin/ are managed via apk / opkg. Use CLI Deploy for install commands."
+msgstr "Standard binaries in /usr/bin/ are managed via apk / opkg. Use CLI Deploy for install commands."
+
+msgid "Start"
+msgstr "Start"
+
+msgid "Start Acceleration"
+msgstr "Start Acceleration"
+
+msgid "Start Service"
+msgstr "Start Service"
+
+msgid "Starting Acceleration"
+msgstr "Starting Acceleration"
+
+msgid "Starting Service"
+msgstr "Starting Service"
+
+msgid "State"
+msgstr "State"
+
+msgid "Status"
+msgstr "Status"
+
+msgid "Stock Core"
+msgstr "Stock Core"
+
+msgid "Stop"
+msgstr "Stop"
+
+msgid "Stop Acceleration"
+msgstr "Stop Acceleration"
+
+msgid "Stop Service"
+msgstr "Stop Service"
+
+msgid "Stopped"
+msgstr "Stopped"
+
+msgid "Stopping Acceleration"
+msgstr "Stopping Acceleration"
+
+msgid "Stopping Service"
+msgstr "Stopping Service"
+
+msgid "Strict region troubleshooting"
+msgstr "Strict region troubleshooting"
+
+msgid "Switch failed"
+msgstr "Switch failed"
+
+msgid "Switched account"
+msgstr "Switched account"
+
+msgid "Switching Core Engine"
+msgstr "Switching Core Engine"
+
+msgid "Switching Mode"
+msgstr "Switching Mode"
+
+msgid "Syslog (logread)"
+msgstr "Syslog (logread)"
+
+msgid "System"
+msgstr "System"
+
+msgid "System & Maintenance"
+msgstr "System & Maintenance"
+
+msgid "System & Process Logs"
+msgstr "System & Process Logs"
+
+msgid "System binaries under /usr/bin/ are governed by apk / opkg or external proxy plugins."
+msgstr "System binaries under /usr/bin/ are governed by apk / opkg or external proxy plugins."
+
+msgid "TCP Auto-Fallback"
+msgstr "TCP Auto-Fallback"
+
+msgid "TCP Auto-Fallback only retries TCP connections rejected or dropped with 0 bytes returned (15-min cache). UDP battle packets are never rolled back to avoid session IP change and mid-match disconnects."
+msgstr "TCP Auto-Fallback only retries TCP connections rejected or dropped with 0 bytes returned (15-min cache). UDP battle packets are never rolled back to avoid session IP change and mid-match disconnects."
+
+msgid "TUN Frontend (HomeProxy / PassWall2 compatible)"
+msgstr "TUN Frontend (HomeProxy / PassWall2 compatible)"
+
+msgid "TUN Frontend (Nikki / OpenClash compatible)"
+msgstr "TUN Frontend (Nikki / OpenClash compatible)"
+
+msgid "TUN Frontend (Rust low-RAM Clash core)"
+msgstr "TUN Frontend (Rust low-RAM Clash core)"
+
+msgid "TUN Frontend Engine"
+msgstr "TUN Frontend Engine"
+
+msgid "Target Scope"
+msgstr "Target Scope"
+
+msgid "Target:"
+msgstr "Target:"
+
+msgid "Timer & Idle Guard"
+msgstr "Timer & Idle Guard"
+
+msgid "Timer Paused"
+msgstr "Timer Paused"
+
+msgid "Timer Running"
+msgstr "Timer Running"
+
+msgid "Tips"
+msgstr "Tips"
+
+msgid "Traffic"
+msgstr "Traffic"
+
+msgid "Tunnel Egress"
+msgstr "Tunnel Egress"
+
+msgid "Tunnel Inspection"
+msgstr "Tunnel Inspection"
+
+msgid "Tunnel Log (acc_PC.log)"
+msgstr "Tunnel Log (acc_PC.log)"
+
+msgid "Tunnel Status"
+msgstr "Tunnel Status"
+
+msgid "Unnamed"
+msgstr "Unnamed"
+
+msgid "Unsaved Changes"
+msgstr "Unsaved Changes"
+
+msgid "Unsaved changes"
+msgstr "Unsaved changes"
+
+msgid "Unsaved selection changes will be overwritten. Proceed?"
+msgstr "Unsaved selection changes will be overwritten. Proceed?"
+
+msgid "Update Preset"
+msgstr "Update Preset"
+
+msgid "Uses PC credentials and full PC game/region/line catalog. Supports OSS Core and Stock Core."
+msgstr "Uses PC credentials and full PC game/region/line catalog. Supports OSS Core and Stock Core."
+
+msgid "Valid"
+msgstr "Valid"
+
+msgid "Verification cancelled."
+msgstr "Verification cancelled."
+
+msgid "Virtual NIC"
+msgstr "Virtual NIC"
+
+msgid "[INVALID]"
+msgstr "[INVALID]"
+
+msgid "devices"
+msgstr "devices"
+
+msgid "devices to preset:"
+msgstr "devices to preset:"
+
+msgid "eBPF Detected"
+msgstr "eBPF Detected"
+
+msgid "inet tproxy_table via nft_tproxy & nft_socket"
+msgstr "inet tproxy_table via nft_tproxy & nft_socket"
+
+msgid "leigod-acc-bundle missing"
+msgstr "leigod-acc-bundle missing"
+
+msgid "leigod-oss-core missing"
+msgstr "leigod-oss-core missing"
+
+msgid "leigod-oss-core not installed"
+msgstr "leigod-oss-core not installed"
+
+msgid "minutes"
+msgstr "minutes"
+
+msgid "missing (TUN)"
+msgstr "missing (TUN)"
+
+msgid "optional"
+msgstr "optional"
+
+msgid "presets"
+msgstr "presets"
+
+msgid "running"
+msgstr "running"
+
+msgid "timeout"
+msgstr "timeout"
+
+msgid "total"
+msgstr "total"
+
+msgid "tun_* virtual NIC + policy tables 101-105"
+msgstr "tun_* virtual NIC + policy tables 101-105"
+
+msgid "xt_TPROXY + ipset + GAMEACC chain"
+msgstr "xt_TPROXY + ipset + GAMEACC chain"

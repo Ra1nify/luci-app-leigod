@@ -14,7 +14,13 @@
 INTERVAL="${LEIGOD_WATCHDOG_INTERVAL:-10}"
 STATE_FILE="/tmp/leigod_watchdog.state"
 ACC_IPS_FILE="/tmp/leigod_active_ips.state"
+PC_STATE_FILE="/tmp/leigod_pc_state.json"
+IDLE_METER_FILE="/tmp/leigod_idle_meter.state"
 IDLE_TICKS=0
+KEEPALIVE_TICKS=0
+TUNNEL_IDLE_SECS=0
+LAST_TUNNEL_BYTES=-1
+METER_IPS_SIG=""
 RESTART_COUNT=0
 WINDOW_START=0
 BACKOFF_SEC=0
@@ -185,12 +191,177 @@ _check_idle_residual() {
 	fi
 }
 
+_check_tun_linkup() {
+	local mode
+	mode=$(leigod_get_configured_mode)
+	[ "$mode" = "tun" ] || return 0
+	[ -n "$(leigod_get_worker_pids)" ] || return 0
+
+	local pair dev tbl idx mark state
+	for pair in "tun_Phone:101:1" "tun_PC:102:2" "tun_Game:103:3" "tun_Unknown:104:4" "tun_Handheld:105:5"; do
+		dev="${pair%%:*}"
+		tbl="${pair#*:}"; tbl="${tbl%%:*}"
+		idx="${pair##*:}"
+		mark="0x${tbl}"
+		[ -d "/sys/class/net/${dev}" ] || continue
+		state=$(cat "/sys/class/net/${dev}/operstate" 2>/dev/null || echo "down")
+		if [ "$state" = "down" ] || ! ip rule show 2>/dev/null | grep -q "fwmark ${mark} "; then
+			ip addr replace "10.10.${idx}.1/30" dev "$dev" 2>/dev/null || true
+			ip link set "$dev" up 2>/dev/null || true
+			ip route replace default dev "$dev" table "$tbl" 2>/dev/null || true
+			if ! ip rule show 2>/dev/null | grep -q "fwmark ${mark} "; then
+				ip rule add fwmark "$mark" pref "$tbl" lookup "$tbl" 2>/dev/null || true
+			fi
+			sysctl -w "net.ipv4.conf.${dev}.rp_filter=0" >/dev/null 2>&1 || true
+			leigod_log info "Repaired TUN interface ${dev} (up, table ${tbl}, fwmark ${mark})"
+		fi
+	done
+}
+
+_reset_tunnel_meter() {
+	TUNNEL_IDLE_SECS=0
+	LAST_TUNNEL_BYTES=-1
+	METER_IPS_SIG=""
+	rm -f "$IDLE_METER_FILE" 2>/dev/null || true
+	command -v nft >/dev/null 2>&1 && nft delete table inet leigod_meter 2>/dev/null || true
+}
+
+_read_idle_cfg() {
+	local en to
+	en=$(uci -q get leigod.base.idle_stop 2>/dev/null || echo "0")
+	[ "$en" = "1" ] || return 1
+	to=$(uci -q get leigod.base.idle_timeout 2>/dev/null || echo "300")
+	case "$to" in
+		""|*[!0-9]*) to=300 ;;
+	esac
+	[ "$to" -lt 60 ] && to=60
+	printf '%s' "$to"
+}
+
+# Shared byte-delta evaluator for both Stock nft meter and OSS Core counters.
+_eval_idle_autostop() {
+	local cur_bytes="$1" idle_timeout="$2" label="$3" fallback="$4" delta
+	case "$cur_bytes" in
+		""|*[!0-9]*) return 0 ;;
+	esac
+
+	if [ "$LAST_TUNNEL_BYTES" -lt 0 ] || [ "$cur_bytes" -lt "$LAST_TUNNEL_BYTES" ]; then
+		delta=0
+	else
+		delta=$((cur_bytes - LAST_TUNNEL_BYTES))
+	fi
+	LAST_TUNNEL_BYTES="$cur_bytes"
+
+	# Filter out ~184B/10s keepalives; < 1500B per 10s tick means no active game traffic
+	if [ "$delta" -lt 1500 ]; then
+		TUNNEL_IDLE_SECS=$((TUNNEL_IDLE_SECS + INTERVAL))
+	else
+		TUNNEL_IDLE_SECS=0
+	fi
+
+	printf 'bytes=%s\ndelta=%s\nidle_secs=%s\ntimeout=%s\n' "$cur_bytes" "$delta" "$TUNNEL_IDLE_SECS" "$idle_timeout" > "$IDLE_METER_FILE" 2>/dev/null || true
+
+	if [ "$TUNNEL_IDLE_SECS" -ge "$idle_timeout" ]; then
+		leigod_log warn "${label}: no traffic for ${TUNNEL_IDLE_SECS}s (threshold ${idle_timeout}s); stopping acceleration and pausing timer"
+		_reset_tunnel_meter
+		if command -v ucode >/dev/null 2>&1 && [ -f "${LEIGOD_LIB_DIR}/client.uc" ]; then
+			printf '{"auto_pause":true}\n' | ucode "${LEIGOD_LIB_DIR}/client.uc" stop_acc >/dev/null 2>&1 || true
+		elif [ "$fallback" = "oss" ]; then
+			"${LEIGOD_LIB_DIR}/oss.sh" stop >/dev/null 2>&1 || true
+		else
+			leigod_clean_rules full
+			leigod_graceful_kill_core
+		fi
+	fi
+}
+
+_check_idle_traffic_autostop() {
+	local idle_timeout
+	idle_timeout=$(_read_idle_cfg) || {
+		[ -n "$METER_IPS_SIG" ] && _reset_tunnel_meter
+		return 0
+	}
+
+	if [ -z "$(leigod_get_worker_pids)" ] || [ ! -s "$LEIGOD_CORE_CONF_TMP" ]; then
+		[ -n "$METER_IPS_SIG" ] && _reset_tunnel_meter
+		return 0
+	fi
+
+	command -v nft >/dev/null 2>&1 || return 0
+
+	local ips
+	ips=$(grep -oE '@[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+:[0-9]+' "$LEIGOD_CORE_CONF_TMP" 2>/dev/null | tr -d '@' | cut -d: -f1 | sort -u | tr '\n' ',' | sed 's/,$//')
+	[ -n "$ips" ] || return 0
+
+	if [ "$ips" != "$METER_IPS_SIG" ] || ! nft list table inet leigod_meter >/dev/null 2>&1; then
+		nft delete table inet leigod_meter 2>/dev/null || true
+		nft "add table inet leigod_meter; add counter inet leigod_meter tunnel_bytes; add chain inet leigod_meter out { type filter hook output priority 0; policy accept; ip daddr { ${ips} } counter name tunnel_bytes; }; add chain inet leigod_meter in { type filter hook input priority 0; policy accept; ip saddr { ${ips} } counter name tunnel_bytes; }" >/dev/null 2>&1 || return 0
+		METER_IPS_SIG="$ips"
+		LAST_TUNNEL_BYTES=0
+		TUNNEL_IDLE_SECS=0
+		printf 'bytes=0\ndelta=0\nidle_secs=0\ntimeout=%s\n' "$idle_timeout" > "$IDLE_METER_FILE" 2>/dev/null || true
+		return 0
+	fi
+
+	local cur_bytes
+	cur_bytes=$(nft list counter inet leigod_meter tunnel_bytes 2>/dev/null | awk '/bytes/{for(i=1;i<=NF;i++) if($i=="bytes") print $(i+1)}' | head -n 1)
+	_eval_idle_autostop "$cur_bytes" "$idle_timeout" "Stock Core" "stock"
+}
+
+_check_oss_idle_autostop() {
+	local idle_timeout
+	idle_timeout=$(_read_idle_cfg) || {
+		[ -n "$METER_IPS_SIG" ] && _reset_tunnel_meter
+		return 0
+	}
+
+	if [ "$("${LEIGOD_LIB_DIR}/oss.sh" status 2>/dev/null)" != "running" ]; then
+		[ -n "$METER_IPS_SIG" ] && _reset_tunnel_meter
+		return 0
+	fi
+
+	METER_IPS_SIG="oss"
+	local cur_bytes
+	cur_bytes=$("${LEIGOD_LIB_DIR}/oss.sh" bytes 2>/dev/null || echo "0")
+	_eval_idle_autostop "${cur_bytes:-0}" "$idle_timeout" "OSS Core" "oss"
+}
+
+_check_pc_keepalive() {
+	[ -f "$PC_STATE_FILE" ] || { KEEPALIVE_TICKS=0; return 0; }
+	local is_oss=0
+	leigod_is_oss_mode && is_oss=1
+	if [ "$is_oss" -eq 1 ]; then
+		[ "$("${LEIGOD_LIB_DIR}/oss.sh" status 2>/dev/null)" = "running" ] || return 0
+	else
+		[ -n "$(leigod_get_worker_pids)" ] || return 0
+	fi
+	KEEPALIVE_TICKS=$((KEEPALIVE_TICKS + 1))
+	# Every 2 ticks (~20s) sync dynamic MAC -> IP mappings into active sets (stock emulate only; OSS matches MAC directly)
+	if [ "$is_oss" -eq 0 ] && [ $((KEEPALIVE_TICKS % 2)) -eq 0 ] && command -v ucode >/dev/null 2>&1 && [ -f "${LEIGOD_LIB_DIR}/client.uc" ]; then
+		ucode "${LEIGOD_LIB_DIR}/client.uc" sync_active_devices >/dev/null 2>&1 || true
+	fi
+	# Every 12 ticks (~120s) send Windows-protocol speedtoken keepalive
+	if [ "$KEEPALIVE_TICKS" -ge 12 ]; then
+		KEEPALIVE_TICKS=0
+		if command -v ucode >/dev/null 2>&1 && [ -f "${LEIGOD_LIB_DIR}/client.uc" ]; then
+			ucode "${LEIGOD_LIB_DIR}/client.uc" keepalive >/dev/null 2>&1 || true
+		fi
+	fi
+}
+
 leigod_disable_legacy_procd_acc
 leigod_log info "Watchdog started (pid=$$, interval=${INTERVAL}s)"
 
 while true; do
 	_rotate_log "$LEIGOD_WATCHDOG_LOG"
 	_rotate_log "$LEIGOD_DAEMON_OUT"
+
+	if leigod_is_oss_mode; then
+		_check_oss_idle_autostop
+		_check_pc_keepalive
+		sleep "$INTERVAL"
+		continue
+	fi
 
 	if leigod_upgrade_in_progress; then
 		leigod_log info "Engine upgrade flag active; pausing supervision"
@@ -221,8 +392,11 @@ while true; do
 		_start_upgrade_monitor
 	fi
 
+	_check_tun_linkup
 	_check_nss_flush
 	_check_idle_residual
+	_check_idle_traffic_autostop
+	_check_pc_keepalive
 
 	sleep "$INTERVAL"
 done

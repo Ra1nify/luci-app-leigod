@@ -1,0 +1,78 @@
+name: Build & Release LuCI App
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        required: false
+        default: false
+        description: "Publish GitHub Release after successful build"
+        type: boolean
+      tag_name:
+        required: false
+        default: ""
+        description: "Optional release tag (defaults to v<PKG_VERSION>)"
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Prepare APK Signing Key (Optional)
+        env:
+          APK_SIGN_KEY: ${{ secrets.APK_SIGN_KEY }}
+        run: |
+          if [ -n "$APK_SIGN_KEY" ]; then
+            mkdir -p dev
+            printf '%s\n' "$APK_SIGN_KEY" > dev/leigod-apk.rsa
+            chmod 600 dev/leigod-apk.rsa
+            openssl rsa -in dev/leigod-apk.rsa -pubout -out dist_pub.tmp 2>/dev/null || true
+            echo "HAS_SIGN_KEY=true" >> "$GITHUB_ENV"
+          else
+            echo "HAS_SIGN_KEY=false" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build Pure noarch APK & IPK
+        run: |
+          python3 build_apk.py --format both
+          if [ "$HAS_SIGN_KEY" = "true" ] && [ -s dist_pub.tmp ]; then
+            mv dist_pub.tmp dist/leigod-apk.rsa.pub
+          fi
+          rm -f dev/leigod-apk.rsa dist_pub.tmp
+          (cd dist && sha256sum luci-app-leigod* > SHA256SUMS)
+          VER=$(awk -F':=' '/^PKG_VERSION/{print $2}' Makefile | tr -d '[:space:]')
+          echo "PKG_VERSION=$VER" >> "$GITHUB_ENV"
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: luci-app-leigod-v${{ env.PKG_VERSION }}
+          path: |
+            dist/luci-app-leigod*
+            dist/SHA256SUMS
+            dist/leigod-apk.rsa.pub
+
+      - name: Publish GitHub Release
+        if: ${{ github.event_name == 'push' || inputs.publish_release }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event_name == 'push' && github.ref_name || (inputs.tag_name != '' && inputs.tag_name || format('v{0}', env.PKG_VERSION)) }}
+          files: |
+            dist/luci-app-leigod*
+            dist/SHA256SUMS
+            dist/leigod-apk.rsa.pub
+          fail_on_unmatched_files: false
