@@ -82,15 +82,15 @@ python3 build_apk.py --format both
 部署到 OpenWrt 25.12（`apk`）：
 
 ```sh
-scp dist/luci-app-leigod_2.3.3_noarch.apk root@<router-ip>:/tmp/
-ssh root@<router-ip> 'apk add --allow-untrusted /tmp/luci-app-leigod_2.3.3_noarch.apk'
+scp dist/luci-app-leigod_2.5.5_noarch.apk root@<router-ip>:/tmp/
+ssh root@<router-ip> 'apk add --allow-untrusted /tmp/luci-app-leigod_2.5.5_noarch.apk'
 ```
 
 部署到 OpenWrt 22.03–24.10 `fw4`（`opkg`）：
 
 ```sh
-scp dist/luci-app-leigod_2.3.3-1_all.ipk root@<router-ip>:/tmp/
-ssh root@<router-ip> 'opkg install /tmp/luci-app-leigod_2.3.3-1_all.ipk'
+scp dist/luci-app-leigod_2.5.5-1_all.ipk root@<router-ip>:/tmp/
+ssh root@<router-ip> 'opkg install /tmp/luci-app-leigod_2.5.5-1_all.ipk'
 ```
 
 本地专用官方核心配套包（`dist/private/`，已 gitignore，不外发）：
