@@ -239,7 +239,9 @@ _reset_tunnel_meter() {
 	IDLE_WARNED=0
 	METER_IPS_SIG=""
 	rm -f "$IDLE_METER_FILE" 2>/dev/null || true
-	command -v nft >/dev/null 2>&1 && nft delete table inet leigod_meter 2>/dev/null || true
+	if command -v nft >/dev/null 2>&1; then
+		nft delete table inet leigod_meter 2>/dev/null || true
+	fi
 }
 
 _read_idle_cfg() {

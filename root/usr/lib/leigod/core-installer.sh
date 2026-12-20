@@ -157,7 +157,9 @@ do_install() {
 	fi
 
 	# 3. Stop running service cleanly before replacing binary
-	[ -x /etc/init.d/leigod ] && /etc/init.d/leigod stop >/dev/null 2>&1 || true
+	if [ -x /etc/init.d/leigod ]; then
+		/etc/init.d/leigod stop >/dev/null 2>&1 || true
+	fi
 	leigod_disable_legacy_procd_acc
 
 	# 4. Reject unsafe archive members, then extract into a private directory
@@ -237,7 +239,9 @@ do_uninstall() {
 	: > "$LEIGOD_INSTALL_LOG"
 	_ilog "Uninstalling Leigod core binary and runtime files"
 
-	[ -x /etc/init.d/leigod ] && /etc/init.d/leigod stop >/dev/null 2>&1 || true
+	if [ -x /etc/init.d/leigod ]; then
+		/etc/init.d/leigod stop >/dev/null 2>&1 || true
+	fi
 	leigod_disable_legacy_procd_acc
 	leigod_graceful_kill_core
 

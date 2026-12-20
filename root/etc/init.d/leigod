@@ -63,7 +63,9 @@ start() {
 stop() {
 	leigod_disable_legacy_procd_acc
 	_stop_watchdog
-	[ -x "${LEIGOD_LIB_DIR}/oss.sh" ] && "${LEIGOD_LIB_DIR}/oss.sh" stop >/dev/null 2>&1 || true
+	if [ -x "${LEIGOD_LIB_DIR}/oss.sh" ]; then
+		"${LEIGOD_LIB_DIR}/oss.sh" stop >/dev/null 2>&1 || true
+	fi
 	leigod_graceful_kill_core
 }
 

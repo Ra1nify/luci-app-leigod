@@ -354,7 +354,10 @@ oss_start() {
 	local core_bin tun_bin lan_if log_lvl nohup_cmd="" bypass_ips=""
 
 	core_bin=$(oss_find_bin "leigod-oss-core") || { echo "leigod-oss-core not installed; install it in Dependencies tab"; return 1; }
-	[ -n "$speed_ip" ] && [ -n "$user" ] && [ -n "$pass" ] || { echo "Missing Leigod 5438 credentials"; return 1; }
+	if [ -z "$speed_ip" ] || [ -z "$user" ] || [ -z "$pass" ]; then
+		echo "Missing Leigod 5438 credentials"
+		return 1
+	fi
 	[ -n "$macs_csv" ] || { echo "No device MAC addresses provided"; return 1; }
 	command -v nft >/dev/null 2>&1 || { echo "nftables (nft) not found"; return 1; }
 
@@ -381,7 +384,9 @@ oss_start() {
 	for entry in $(echo "$spare_csv" | tr ',' ' '); do
 		[ -n "$entry" ] || continue
 		sip="${entry%:*}"
-		[ -n "$sip" ] && [ "$sip" != "$speed_ip" ] || continue
+		if [ -z "$sip" ] || [ "$sip" = "$speed_ip" ]; then
+			continue
+		fi
 		bypass_ips="${bypass_ips},${sip}"
 	done
 
@@ -389,7 +394,9 @@ oss_start() {
 	if [ -f "$OSS_LOG" ]; then
 		local sz
 		sz=$(wc -c < "$OSS_LOG" 2>/dev/null || echo 0)
-		[ "${sz:-0}" -gt 262144 ] && mv -f "$OSS_LOG" "${OSS_LOG}.1" 2>/dev/null || true
+		if [ "${sz:-0}" -gt 262144 ]; then
+			mv -f "$OSS_LOG" "${OSS_LOG}.1" 2>/dev/null || true
+		fi
 	fi
 
 	command -v nohup >/dev/null 2>&1 && nohup_cmd="nohup"
