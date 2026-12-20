@@ -15,7 +15,10 @@
 					"ping_lines",
 					"lan_devices",
 					"get_presets",
-					"tunnel_info"
+					"tunnel_info",
+					"game_check",
+					"speed_stats",
+					"recent_games"
 				]
 			},
 			"uci": [ "leigod" ]

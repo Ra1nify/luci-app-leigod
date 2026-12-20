@@ -1,6 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
 # Common runtime, config synchronization, and cleanup helpers for luci-app-leigod.
+# shellcheck disable=SC2034  # constants are consumed by callers that source this file
 
 LEIGOD_SBIN_DIR="/usr/sbin/leigod"
 LEIGOD_LIB_DIR="/usr/lib/leigod"
@@ -18,6 +19,39 @@ LEIGOD_WATCHDOG_LOG="/tmp/leigod_watchdog.log"
 LEIGOD_INSTALL_LOG="/tmp/leigod_install.log"
 LEIGOD_DAEMON_OUT="/usr/sbin/leigod/acc_daemon.out"
 LEIGOD_UPGRADE_OUT="/usr/sbin/leigod/acc_upgrade_monitor.out"
+
+# Persist UCI / config files only when a value actually changes.
+# Watchdog restarts re-apply identical configuration, which must not wear flash.
+LEIGOD_UCI_DIRTY=0
+
+_leigod_uci_set() {
+	local key="$1" val="$2" cur
+	cur=$(uci -q get "$key" 2>/dev/null)
+	[ "$cur" = "$val" ] && return 0
+	if uci set "${key}=${val}" 2>/dev/null; then
+		LEIGOD_UCI_DIRTY=1
+		return 0
+	fi
+	return 1
+}
+
+_leigod_uci_commit() {
+	local cfg="$1"
+	if [ "$LEIGOD_UCI_DIRTY" -eq 1 ]; then
+		uci commit "$cfg" 2>/dev/null || true
+		LEIGOD_UCI_DIRTY=0
+	fi
+}
+
+_leigod_write_if_changed() {
+	local target="$1" content="$2" tmp
+	if [ -f "$target" ] && [ "$(cat "$target" 2>/dev/null)" = "$content" ]; then
+		return 0
+	fi
+	tmp="${target}.tmp.$$"
+	printf '%s\n' "$content" > "$tmp" || { rm -f "$tmp"; return 1; }
+	mv -f "$tmp" "$target"
+}
 
 _leigod_lvl_num() {
 	case "$1" in
@@ -41,12 +75,20 @@ leigod_log() {
 }
 
 leigod_get_arch() {
-	local raw
+	local raw endian
 	raw=$(uname -m 2>/dev/null)
 	case "$raw" in
 		x86_64)                         echo "amd64" ;;
 		aarch64|aarch64_be)             echo "arm64" ;;
-		mips|mips64|mipsel)             echo "mipsel" ;;
+		mips|mips64|mipsel)
+			# uname -m is "mips" for both endiannesses; inspect the ELF header.
+			endian=$(od -An -t u1 -j 5 -N 1 /bin/busybox 2>/dev/null | tr -d ' ')
+			case "$endian" in
+				1) echo "mipsel" ;;
+				2) echo "mips" ;;
+				*) case "$raw" in mips64) echo "mips" ;; *) echo "mipsel" ;; esac ;;
+			esac
+			;;
 		armv7l|armv7hl|armv6l|armv5tel) echo "arm" ;;
 		*)                              echo "$raw" ;;
 	esac
@@ -259,29 +301,28 @@ leigod_get_running_mode() {
 # Never overwrites existing bind tokens, user_id, or hardware device records.
 leigod_ensure_accelerator_uci() {
 	local mode="${1:-$(leigod_get_configured_mode)}"
-	local tun_val="0"
-	[ "$mode" = "tun" ] && tun_val="1"
+	local tun_val="0" sec
 
+	[ "$mode" = "tun" ] && tun_val="1"
 	[ -f /etc/config/accelerator ] || touch /etc/config/accelerator
 
-	uci -q get accelerator.base >/dev/null 2>&1 || uci set accelerator.base='system'
-	uci -q get accelerator.base.url >/dev/null 2>&1 || uci set accelerator.base.url='https://opapi.xxghh.biz/speed/router/plug/check'
-	uci -q get accelerator.base.heart >/dev/null 2>&1 || uci set accelerator.base.heart='https://opapi.xxghh.biz/speed/router/heartbeat'
-	uci -q get accelerator.base.base_url >/dev/null 2>&1 || uci set accelerator.base.base_url='https://opapi.xxghh.biz/speed'
-	uci -q get accelerator.base.channel >/dev/null 2>&1 || uci set accelerator.base.channel='2'
-	uci -q get accelerator.base.appid >/dev/null 2>&1 || uci set accelerator.base.appid='nnMobile_d0k3duup'
-	uci -q get accelerator.base.env_mode >/dev/null 2>&1 || uci set accelerator.base.env_mode='release'
-	uci set accelerator.base.tun="$tun_val"
+	LEIGOD_UCI_DIRTY=0
+	_leigod_uci_set accelerator.base 'system'
+	_leigod_uci_set accelerator.base.url 'https://opapi.xxghh.biz/speed/router/plug/check'
+	_leigod_uci_set accelerator.base.heart 'https://opapi.xxghh.biz/speed/router/heartbeat'
+	_leigod_uci_set accelerator.base.base_url 'https://opapi.xxghh.biz/speed'
+	_leigod_uci_set accelerator.base.channel '2'
+	_leigod_uci_set accelerator.base.appid 'nnMobile_d0k3duup'
+	_leigod_uci_set accelerator.base.env_mode 'release'
+	_leigod_uci_set accelerator.base.tun "$tun_val"
 
-	uci -q get accelerator.bind >/dev/null 2>&1 || uci set accelerator.bind='bind'
-	uci -q get accelerator.device >/dev/null 2>&1 || uci set accelerator.device='hardware'
+	_leigod_uci_set accelerator.bind 'bind'
+	_leigod_uci_set accelerator.device 'hardware'
 
-	local sec
 	for sec in Phone PC Game Unknown Handheld; do
-		uci -q get "accelerator.${sec}" >/dev/null 2>&1 || uci set "accelerator.${sec}=acceleration"
+		_leigod_uci_set "accelerator.${sec}" 'acceleration'
 	done
-
-	uci commit accelerator 2>/dev/null || true
+	_leigod_uci_commit accelerator
 }
 
 # Idempotently allow LAN -> router TCP 5588 (App API) and UDP 6066 (LAN discovery).
@@ -316,7 +357,7 @@ leigod_ensure_firewall_ports() {
 
 _leigod_write_core_conf_file() {
 	local target="$1" acc_mode="$2" tproxy_ip="$3" reset_acc="${4:-0}"
-	local dir tmp acc_json="[]" owner_type="1"
+	local dir content acc_json="[]" owner_type="1"
 
 	dir=$(dirname "$target")
 	mkdir -p "$dir" 2>/dev/null || return 1
@@ -329,13 +370,9 @@ _leigod_write_core_conf_file() {
 		[ -n "$existing_owner" ] && owner_type="$existing_owner"
 	fi
 
-	tmp="${target}.tmp.$$"
-	printf '{"acc_mode":%s,"acceleration":%s,"owner_type":%s,"tproxy_ip":"%s"}\n' \
-		"$acc_mode" "$acc_json" "$owner_type" "$tproxy_ip" > "$tmp" || {
-		rm -f "$tmp"
-		return 1
-	}
-	mv -f "$tmp" "$target"
+	content=$(printf '{"acc_mode":%s,"acceleration":%s,"owner_type":%s,"tproxy_ip":"%s"}' \
+		"$acc_mode" "$acc_json" "$owner_type" "$tproxy_ip")
+	_leigod_write_if_changed "$target" "$content"
 }
 
 # Single source of truth for synchronizing mode & firewall backend across:
@@ -373,24 +410,21 @@ leigod_sync_mode_config() {
 
 	# 1. Manager UCI
 	[ -f /etc/config/leigod ] || touch /etc/config/leigod
-	uci -q get leigod.base >/dev/null 2>&1 || uci set leigod.base='leigod'
-	uci set leigod.base.mode="$mode"
-	uci set leigod.base.fw_backend="$backend"
-	uci commit leigod 2>/dev/null || true
+	LEIGOD_UCI_DIRTY=0
+	_leigod_uci_set leigod.base 'leigod'
+	_leigod_uci_set leigod.base.mode "$mode"
+	_leigod_uci_set leigod.base.fw_backend "$backend"
+	_leigod_uci_commit leigod
 
 	# 2. Official engine UCI
 	leigod_ensure_accelerator_uci "$mode"
 
-	# 3. acc_firewall.ini (atomic write)
+	# 3. acc_firewall.ini (atomic write, only when content changes)
 	mkdir -p "$LEIGOD_CONFIG_DIR" 2>/dev/null || true
-	local ini_tmp="${LEIGOD_FIREWALL_INI}.tmp.$$"
-	cat > "$ini_tmp" <<EOF
-[firewall]
+	_leigod_write_if_changed "$LEIGOD_FIREWALL_INI" "[firewall]
 backend=${backend}
 mode=${mode}
-tproxy_ip=${tproxy_ip}
-EOF
-	mv -f "$ini_tmp" "$LEIGOD_FIREWALL_INI"
+tproxy_ip=${tproxy_ip}" || return 1
 
 	# 4. acc_core_conf.json (runtime truth read by daemon before init args)
 	_leigod_write_core_conf_file "$LEIGOD_CORE_CONF_TMP" "$acc_mode" "$tproxy_ip" "$reset_acc" || return 1
@@ -468,8 +502,10 @@ leigod_clean_rules() {
 
 	if command -v ipset >/dev/null 2>&1; then
 		for name in $(ipset list -n 2>/dev/null); do
+			# Only Leigod-owned prefixes: never destroy generic proxy_* sets
+			# that may belong to another proxy plugin.
 			case "$name" in
-				direct_*|target_*|proxy_*)
+				direct_*|target_*)
 					if [ "$scope" = "full" ]; then
 						ipset destroy "$name" 2>/dev/null || ipset flush "$name" 2>/dev/null || true
 					else
@@ -560,7 +596,11 @@ leigod_upgrade_in_progress() {
 	mtime=$(date -r "$LEIGOD_UPGRADE_FLAG" +%s 2>/dev/null)
 	now=$(date +%s 2>/dev/null)
 	[ -n "$now" ] || return 1
-	[ -n "$mtime" ] || return 0
+	if [ -z "$mtime" ]; then
+		mtime=$(stat -c %Y "$LEIGOD_UPGRADE_FLAG" 2>/dev/null || stat -f %m "$LEIGOD_UPGRADE_FLAG" 2>/dev/null)
+	fi
+	# If the timestamp cannot be determined, never pause supervision forever.
+	[ -n "$mtime" ] || return 1
 	[ $((now - mtime)) -lt "$ttl" ]
 }
 

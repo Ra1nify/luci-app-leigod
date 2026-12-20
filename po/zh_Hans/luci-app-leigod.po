@@ -24,6 +24,12 @@ msgstr "1. 三档分流模式效果"
 msgid "2. TCP Auto-Fallback & Proxy Coexistence Notes"
 msgstr "2. TCP 自动回退与 Proxy 共存边界"
 
+msgid "3. Rule Scope & Wrapper Translation"
+msgstr "3. 规则范围与转译"
+
+msgid "4. Timer, Idle & Startup Guard"
+msgstr "4. 计时、空载与启动守卫"
+
 msgid "5438 bridge for TUN."
 msgstr "TUN 前端使用的 5438 协议桥。"
 
@@ -60,8 +66,17 @@ msgstr "加速设备"
 msgid "Accelerated Targets"
 msgstr "近期命中目标"
 
+msgid "Accelerated: connection established, no traffic yet"
+msgstr "已加速：连接已建立，暂无流量"
+
+msgid "Accelerated: game traffic is flowing"
+msgstr "已加速：游戏流量正在通过"
+
 msgid "Accelerating"
 msgstr "加速中"
+
+msgid "Acceleration Check"
+msgstr "加速检测"
 
 msgid "Acceleration Mode"
 msgstr "加速模式"
@@ -71,6 +86,9 @@ msgstr "加速模式原理与优缺点对比"
 
 msgid "Acceleration State"
 msgstr "加速状态"
+
+msgid "Acceleration is not active"
+msgstr "加速未启用"
 
 msgid "Acceleration mode applied"
 msgstr "加速模式已应用"
@@ -126,6 +144,12 @@ msgstr "添加账号"
 msgid "Add Offline MAC"
 msgstr "手动添加 MAC"
 
+msgid "Address sets for iptables-nft TPROXY and TUN"
+msgstr "iptables-nft TPROXY 与 TUN 的地址集"
+
+msgid "All ready"
+msgstr "全部就绪"
+
 msgid "App Binding"
 msgstr "手机端绑定状态"
 
@@ -153,6 +177,12 @@ msgstr "停止加速自动暂停计时"
 msgid "Auto-Stop on Idle Tunnel"
 msgstr "隧道无流量自动停止"
 
+msgid "Auto-pause freezes quota on acceleration stop. Idle stop halts the tunnel after the idle threshold. Startup guard stops acceleration and pauses the timer if the game produces no traffic within the startup timeout."
+msgstr "自动暂停在停止加速时冻结时长；空载停止在隧道无流量超过阈值后停机；启动守卫在游戏限时内无流量时停止加速并暂停计时。"
+
+msgid "Auto-pause freezes quota on acceleration stop. Idle stop warns at the idle threshold and halts the tunnel at 3x the threshold if still no game traffic (in-game/lobby UDP presence keeps it alive). Startup guard stops acceleration and pauses the timer if the game produces no traffic within the startup timeout."
+msgstr "自动暂停在停止加速时冻结时长；空载停止先在阈值处警告，仍无游戏流量时在 3 倍阈值处停机（游戏中/大厅的 UDP 流量会保活）；启动守卫在限时内无游戏流量则停加速并暂停计时。"
+
 msgid "Available"
 msgstr "可用"
 
@@ -171,8 +201,17 @@ msgstr "已绑定"
 msgid "Broad UDP/ICMP compatibility"
 msgstr "UDP/ICMP 兼容性好"
 
+msgid "Built-in + server rules"
+msgstr "内置 + 服务器规则"
+
+msgid "Built-in Allow List"
+msgstr "内置白名单"
+
 msgid "Built-in TPROXY."
 msgstr "独立内置 TPROXY 直通。"
+
+msgid "Built-in only if server rules empty"
+msgstr "仅服务器规则为空时用内置"
 
 msgid "Bypass Cache"
 msgstr "绕行缓存"
@@ -188,6 +227,12 @@ msgstr "在代理 ACL 中绕过加速设备。"
 
 msgid "Bypasses China IP & 198.18.0.0/15 Fake-IP; routes all other overseas traffic via Leigod."
 msgstr "绕过国内 IP 与 198.18.0.0/15 Fake-IP，其余海外流量全走雷神。"
+
+msgid "Bytes"
+msgstr "字节"
+
+msgid "CDN download and API checks"
+msgstr "CDN 下载与接口检查"
 
 msgid "CLI Deploy"
 msgstr "终端部署"
@@ -237,6 +282,12 @@ msgstr "关闭"
 msgid "Cloud lrs1 + TLS SNI/Host sniffing on 80/443; non-game web, UDP/443 QUIC, and CDN downloads bypass to direct / lower Proxy while raw game UDP & game TCP accelerate."
 msgstr "结合云端 lrs1 与 80/443 首包 SNI/Host 嗅探：游戏认证、非 443 游戏 TCP 与裸 IP 战局 UDP 走雷神加速；普通网页、UDP/443 QUIC 与游戏下载 CDN 自动绕行直连或下层 Proxy。"
 
+msgid "Collapse"
+msgstr "收起"
+
+msgid "Collecting tunnel evidence..."
+msgstr "正在收集隧道证据..."
+
 msgid "Component"
 msgstr "组件"
 
@@ -248,6 +299,9 @@ msgstr "核心组件"
 
 msgid "Configure in Settings"
 msgstr "前往设置"
+
+msgid "Connections"
+msgstr "连接"
 
 msgid "Cons"
 msgstr "缺点"
@@ -288,6 +342,9 @@ msgstr "核心安装日志"
 msgid "Core Process"
 msgstr "核心进程"
 
+msgid "Core Status"
+msgstr "核心状态"
+
 msgid "Core engine updated"
 msgstr "核心引擎已更新"
 
@@ -302,6 +359,9 @@ msgstr "自定义绕行域名"
 
 msgid "Custom MAC Entry"
 msgstr "手动录入 MAC"
+
+msgid "Custom allow/deny domains take precedence in Smart mode. The non-game exclusion preset only adds deny entries."
+msgstr "自定义加速/直连域名在 Smart 模式下优先；非游戏排除预设仅添加排除项。"
 
 msgid "Cutoff:"
 msgstr "空载截止："
@@ -339,6 +399,9 @@ msgstr "依赖与驱动"
 msgid "Dependencies & Core Management"
 msgstr "依赖与核心管理"
 
+msgid "Destination"
+msgstr "目标"
+
 msgid "Details"
 msgstr "说明详情"
 
@@ -368,6 +431,9 @@ msgstr "OSS 核心国内流量直连分流表"
 
 msgid "Discovery Port"
 msgstr "发现端口"
+
+msgid "Domain"
+msgstr "域名"
 
 msgid "Done"
 msgstr "完成"
@@ -402,11 +468,20 @@ msgstr "开机自启"
 msgid "Enables Smart lrs1 + SNI routing, built-in TPROXY, or TUN bridge; fixes cross-region routing drift."
 msgstr "提供云端 lrs1 + SNI 智能分流、内置 TPROXY 与 TUN 协议桥，解决跨区匹配漂移。"
 
+msgid "Exclude Non-Game Apps"
+msgstr "排除非游戏应用"
+
 msgid "Execute via ttyd or SSH."
 msgstr "于 ttyd 或 SSH 终端执行："
 
 msgid "Executing..."
 msgstr "执行中..."
+
+msgid "Expand"
+msgstr "展开"
+
+msgid "Experience:"
+msgstr "体验时长："
 
 msgid "Failed to activate preset"
 msgstr "切换生效预设失败"
@@ -474,6 +549,12 @@ msgstr "除局域网外全流量强制走雷神。"
 msgid "Forces all non-LAN traffic via Leigod. May slow domestic sites or break filtered web domains."
 msgstr "除局域网外全流量强制走雷神。可能导致国内站点变慢、下载限速或部分网页被节点拦截。"
 
+msgid "Free"
+msgstr "免费"
+
+msgid "Full iproute2 (ip tuntap / policy routing)"
+msgstr "完整 iproute2（ip tuntap / 策略路由）"
+
 msgid "Game"
 msgstr "游戏"
 
@@ -498,6 +579,9 @@ msgstr "游戏预设已删除。"
 msgid "Game preset saved and activated."
 msgstr "游戏预设已保存并设为当前激活。"
 
+msgid "Game traffic detected"
+msgstr "已检测到游戏流量"
+
 msgid "Generating QR code..."
 msgstr "正在生成二维码..."
 
@@ -519,9 +603,6 @@ msgstr "CPU 开销高于 TPROXY"
 msgid "Human verification component unavailable."
 msgstr "人机验证组件不可用。"
 
-msgid "IP Details"
-msgstr "IP 明细"
-
 msgid "IP Geolocation"
 msgstr "IP 归属地"
 
@@ -534,6 +615,9 @@ msgstr "无流量判定时长"
 msgid "Idle · Daemon On"
 msgstr "空载 · 守护就绪"
 
+msgid "Ignore hosts= (Recommended)"
+msgstr "忽略 hosts=（推荐）"
+
 msgid "In Smart mode, Fake-IP (198.18.0.0/15) on TCP 80/443 is resolved inside the 5438 tunnel via SNI, and UDP/443 QUIC passes through to lower Proxies."
 msgstr "智能模式下，TCP 80/443 命中的 Fake-IP (198.18.0.0/15) 会按嗅探到的 SNI 在 5438 隧道内重新解析真实 IP；UDP/443 QUIC 直接放行给下层 Proxy。"
 
@@ -542,9 +626,6 @@ msgstr "未运行"
 
 msgid "Indexed:"
 msgstr "已索引："
-
-msgid "Inspect in Logs"
-msgstr "日志透视"
 
 msgid "Install"
 msgstr "安装"
@@ -561,8 +642,29 @@ msgstr "正在安装软件包"
 msgid "Invalid"
 msgstr "已失效"
 
+msgid "Invalid IPv4 address."
+msgstr "IPv4 地址无效。"
+
 msgid "Invalid MAC format (aa:bb:cc:dd:ee:ff)."
 msgstr "MAC 格式无效（aa:bb:cc:dd:ee:ff）。"
+
+msgid "Kernel TUN device /dev/net/tun (firmware build-time)"
+msgstr "内核 TUN 设备（固件构建期）"
+
+msgid "Kernel ip_set modules (firmware build-time)"
+msgstr "内核 ip_set 模块（固件构建期）"
+
+msgid "Kernel nft_compat bridge for iptables-nft (firmware build-time)"
+msgstr "内核 nft_compat 桥（固件构建期）"
+
+msgid "Kernel nft_socket module for native NftableMgr (firmware build-time)"
+msgstr "内核 nft_socket 模块（固件构建期）"
+
+msgid "Kernel nft_tproxy module (firmware build-time)"
+msgstr "内核 nft_tproxy 模块（固件构建期）"
+
+msgid "Kernel xt_TPROXY module for iptables-nft (firmware build-time)"
+msgstr "内核 xt_TPROXY 模块（iptables-nft 用，固件构建期）"
 
 msgid "LAN Devices"
 msgstr "局域网设备"
@@ -587,6 +689,9 @@ msgstr "Layer 3 · 发现与代理共存"
 
 msgid "Leigod Accelerator"
 msgstr "雷神加速器"
+
+msgid "Leigod ID:"
+msgstr "雷神号："
 
 msgid "Limitation: Rare games that resolve domain names first and then send non-443 UDP to Fake-IP may still be affected by another Proxy's Fake-IP mode. If matchmaking drifts or disconnects, switch the other Proxy to Redir-Host, bypass the device MAC in that Proxy, or disable other Proxy accelerators."
 msgstr "局限性（冷门场景）：极少数先查域名再向解析结果发非 443 UDP 的游戏仍可能受其他 Proxy 的 Fake-IP 模式干扰。如遇匹配漂移或掉线，建议将其他 Proxy 切为 Redir-Host、在其规则中绕行加速设备 MAC，或关闭其他 Proxy 加速器。"
@@ -614,6 +719,9 @@ msgstr "日志级别"
 
 msgid "Login failed"
 msgstr "登录失败"
+
+msgid "Login state incomplete. Refresh the QR code."
+msgstr "登录状态不完整，请刷新二维码。"
 
 msgid "Logs"
 msgstr "日志"
@@ -660,6 +768,9 @@ msgstr "模式"
 msgid "Mode & Engine"
 msgstr "模式与引擎"
 
+msgid "Mode & Engine Details"
+msgstr "模式与引擎说明"
+
 msgid "Mode 1"
 msgstr "模式一"
 
@@ -693,11 +804,20 @@ msgstr "模式九"
 msgid "Mode updated"
 msgstr "模式已切换"
 
+msgid "NSS conntrack flush evicts hardware-offloaded flows when the ecm module is loaded so new connections enter the acceleration path immediately."
+msgstr "ecm 加载时，NSS 流驱逐会清掉硬件卸载的旧连接，让新连接立即进入加速路径。"
+
+msgid "NSS/conntrack flow flush on acceleration start"
+msgstr "加速启动时驱逐 NSS/conntrack 流表"
+
 msgid "Native fw4 nft set without iptables translation"
 msgstr "原生 fw4 nft 集合，无 iptables 转换层"
 
 msgid "Native nftables"
 msgstr "原生 nftables"
+
+msgid "Native nftables CLI for fw4 / NftableMgr"
+msgstr "fw4 / NftableMgr 原生 nftables 命令行"
 
 msgid "New preset (unsaved)"
 msgstr "新建预设（未保存）"
@@ -747,6 +867,12 @@ msgstr "无预设。勾选下方目标后保存。"
 msgid "No server lines loaded."
 msgstr "无可用线路。"
 
+msgid "No targets observed."
+msgstr "未观测到目标。"
+
+msgid "No traffic detected from accelerated devices"
+msgstr "未检测到加速设备的流量"
+
 msgid "No valid Emulate account"
 msgstr "未登录有效模拟账号"
 
@@ -764,6 +890,9 @@ msgstr "未检出。"
 
 msgid "North Line"
 msgstr "北方专线"
+
+msgid "Not accelerated: traffic is bypassing Leigod"
+msgstr "未加速：流量正在绕过雷神直连"
 
 msgid "Not bound"
 msgstr "未绑定"
@@ -813,6 +942,9 @@ msgstr "OSS 运行栈"
 msgid "OSS TUN Frontend Engine"
 msgstr "OSS TUN 前端引擎"
 
+msgid "Observed Targets"
+msgstr "观测到的目标"
+
 msgid "Off"
 msgstr "关闭"
 
@@ -837,6 +969,9 @@ msgstr "操作失败"
 msgid "Optional TUN frontend for OSS + TUN mode"
 msgstr "OSS + TUN 模式可选前端引擎"
 
+msgid "Optional TUN frontends (sing-box / clash-rs)"
+msgstr "可选 TUN 前端（sing-box / clash-rs）"
+
 msgid "Optional preset name"
 msgstr "预设名称（可选）"
 
@@ -846,8 +981,8 @@ msgstr "其他专线"
 msgid "Override to accelerate in Smart mode."
 msgstr "智能模式下强制加速。"
 
-msgid "Override to bypass in Smart mode."
-msgstr "智能模式下强制绕行。"
+msgid "Override to bypass in Smart mode. Preset only adds deny entries."
+msgstr "Smart 模式下强制直连。预设仅添加排除项。"
 
 msgid "Overview"
 msgstr "总览"
@@ -899,6 +1034,9 @@ msgstr "预设名称"
 
 msgid "Preset name required."
 msgstr "缺少预设名称。"
+
+msgid "Preset written to Custom Bypass Domains. Save to apply (deny only)."
+msgstr "预设已写入自定义直连域名，点保存后生效（仅排除）。"
 
 msgid "Primary Node IP:Port"
 msgstr "主出口节点 IP:Port"
@@ -984,6 +1122,9 @@ msgstr "TCP 零字节阻断自动回落直连 / 下层 Proxy（缓存 15m）。"
 msgid "Request SMS code first."
 msgstr "需先获取短信验证码。"
 
+msgid "Required shared library for acc-gw"
+msgstr "acc-gw 必需的共享库"
+
 msgid "Requirements"
 msgstr "依赖要求"
 
@@ -1056,6 +1197,9 @@ msgstr "验证码登录失败"
 msgid "SMS verification required."
 msgstr "需完成短信校验。"
 
+msgid "SSDP discovery required for mobile App binding"
+msgstr "手机 App 绑定所需的 SSDP 发现"
+
 msgid "Satisfied"
 msgstr "已就绪"
 
@@ -1122,8 +1266,14 @@ msgstr "已选设备数："
 msgid "Sending SMS code..."
 msgstr "正在发送短信验证码..."
 
+msgid "Server LRS1 is the source of truth; built-in list is fallback only."
+msgstr "以服务器 LRS1 为准；内置列表仅作兜底。"
+
 msgid "Server Line"
 msgstr "加速线路"
+
+msgid "Server rules only (Recommended)"
+msgstr "仅服务器规则（推荐）"
 
 msgid "Set Active"
 msgstr "设为生效"
@@ -1173,6 +1323,9 @@ msgstr "西南专线"
 msgid "Stable with acc-gw; supports NSS flush & hot-update"
 msgstr "与 acc-gw 兼容性最稳；支持 NSS 驱逐与热追加"
 
+msgid "Standard binaries in /usr/bin/ are managed via apk / opkg."
+msgstr "/usr/bin 下的标准二进制由 apk / opkg 管理。"
+
 msgid "Standard binaries in /usr/bin/ are managed via apk / opkg. Use CLI Deploy for install commands."
 msgstr "/usr/bin/ 标准二进制由 apk / opkg 管理；点击「终端部署」获取指令。"
 
@@ -1191,8 +1344,20 @@ msgstr "正在启动加速"
 msgid "Starting Service"
 msgstr "正在启动服务"
 
+msgid "Startup Guard"
+msgstr "启动守卫"
+
+msgid "Startup Timeout"
+msgstr "启动超时"
+
 msgid "State"
 msgstr "状态"
+
+msgid "State File"
+msgstr "状态文件"
+
+msgid "State mismatch: acceleration marked active but core is not running"
+msgstr "状态不一致：标记为加速中但核心未运行"
 
 msgid "Status"
 msgstr "状态"
@@ -1209,6 +1374,12 @@ msgstr "停止加速"
 msgid "Stop Service"
 msgstr "停止服务"
 
+msgid "Stop acceleration and pause the timer if the game produces no traffic in time."
+msgstr "若游戏在限时内无流量，停止加速并暂停计时。"
+
+msgid "Stop acceleration to switch or remove accounts."
+msgstr "请先停止加速再切换或删除账号。"
+
 msgid "Stopped"
 msgstr "已停止"
 
@@ -1217,6 +1388,9 @@ msgstr "正在停止加速"
 
 msgid "Stopping Service"
 msgstr "正在停止服务"
+
+msgid "Stopping soon if idle continues"
+msgstr "持续空闲即将停机"
 
 msgid "Strict region troubleshooting"
 msgstr "排查锁区问题"
@@ -1272,6 +1446,12 @@ msgstr "伴侣目标"
 msgid "Target:"
 msgstr "目标预设："
 
+msgid "Test switch for suspected local interception entries."
+msgstr "用于测试疑似本地拦截的 hosts= 条目。"
+
+msgid "The server LRS1 scope is the source of truth. The built-in allow list is off by default and only used as fallback when LRS1 is empty."
+msgstr "以服务器 LRS1 范围为准；内置白名单默认关闭，仅在 LRS1 为空时兜底。"
+
 msgid "Timer & Idle Guard"
 msgstr "计时与空载守护"
 
@@ -1284,8 +1464,14 @@ msgstr "计费中"
 msgid "Tips"
 msgstr "说明"
 
+msgid "Total Accelerated"
+msgstr "累计加速"
+
 msgid "Traffic"
 msgstr "流量计量"
+
+msgid "Tunnel Bytes"
+msgstr "隧道流量"
 
 msgid "Tunnel Egress"
 msgstr "出口隧道"
@@ -1314,20 +1500,44 @@ msgstr "未保存的勾选变更将被覆写。"
 msgid "Update Preset"
 msgstr "更新预设"
 
+msgid "User-space TPROXY target for iptables-nft"
+msgstr "iptables-nft 的用户态 TPROXY 目标"
+
 msgid "Uses PC credentials and full PC game/region/line catalog. Supports OSS Core and Stock Core."
 msgstr "使用 PC 端凭证与全量游戏/区服/线路库，支持 OSS Core 与官方 Stock Core。"
 
 msgid "Valid"
 msgstr "有效"
 
+msgid "Verdict"
+msgstr "结论"
+
 msgid "Verification cancelled."
 msgstr "人机验证终止。"
+
+msgid "Verify Acceleration"
+msgstr "校验加速"
+
+msgid "Verifying Acceleration"
+msgstr "正在校验加速状态"
 
 msgid "Virtual NIC"
 msgstr "虚拟网卡"
 
+msgid "Waiting for game"
+msgstr "等待游戏启动"
+
+msgid "Watchdog Log"
+msgstr "看门狗日志"
+
 msgid "[INVALID]"
 msgstr "[无效]"
+
+msgid "active"
+msgstr "已激活"
+
+msgid "cdnredirectdomains= entries are bypassed (CDN-static content served from edge). hosts= entries are ignored unless the hosts= test switch is enabled."
+msgstr "cdnredirectdomains= 条目直连（CDN 静态内容由边缘节点提供）；hosts= 条目默认忽略，开启测试开关后才生效。"
 
 msgid "devices"
 msgstr "台设备"
@@ -1337,6 +1547,18 @@ msgstr "台设备到预设："
 
 msgid "eBPF Detected"
 msgstr "检测到 eBPF 代理"
+
+msgid "hosts= Handling"
+msgstr "hosts= 处理"
+
+msgid "hosts= → block locally"
+msgstr "hosts= → 本地阻断"
+
+msgid "hosts= → direct"
+msgstr "hosts= → 直连"
+
+msgid "inactive"
+msgstr "未激活"
 
 msgid "inet tproxy_table via nft_tproxy & nft_socket"
 msgstr "原生 inet tproxy_table (nft_tproxy / nft_socket)"
@@ -1350,11 +1572,20 @@ msgstr "缺少 leigod-oss-core"
 msgid "leigod-oss-core not installed"
 msgstr "未安装 leigod-oss-core"
 
+msgid "may interfere with Leigod acceleration"
+msgstr "可能干扰雷神加速"
+
 msgid "minutes"
 msgstr "分钟"
 
 msgid "missing (TUN)"
 msgstr "未安装 (TUN)"
+
+msgid "nf_tables translation layer (no iptables-legacy)"
+msgstr "nf_tables 转换层（不使用 iptables-legacy）"
+
+msgid "no live counter"
+msgstr "无实时计数器"
 
 msgid "optional"
 msgstr "可选"
@@ -1364,6 +1595,12 @@ msgstr "个预设"
 
 msgid "running"
 msgstr "运行中"
+
+msgid "seconds"
+msgstr "秒"
+
+msgid "stopped"
+msgstr "已停止"
 
 msgid "timeout"
 msgstr "超时"

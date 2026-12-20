@@ -278,39 +278,31 @@ def collect_luci_package_inputs(src_root: str) -> tuple:
         if d not in deps:
             deps.append(d)
 
-    file_map = [
-        ("www/luci-static/resources/leigod/icons.js", "htdocs/luci-static/resources/leigod/icons.js", 0o644),
-        ("www/luci-static/resources/view/leigod/overview.js", "htdocs/luci-static/resources/view/leigod/overview.js", 0o644),
-        ("www/luci-static/resources/view/leigod/mode.js", "htdocs/luci-static/resources/view/leigod/mode.js", 0o644),
-        ("www/luci-static/resources/view/leigod/devices.js", "htdocs/luci-static/resources/view/leigod/devices.js", 0o644),
-        ("www/luci-static/resources/view/leigod/settings.js", "htdocs/luci-static/resources/view/leigod/settings.js", 0o644),
-        ("www/luci-static/resources/view/leigod/deps.js", "htdocs/luci-static/resources/view/leigod/deps.js", 0o644),
-        ("www/luci-static/resources/view/leigod/logs.js", "htdocs/luci-static/resources/view/leigod/logs.js", 0o644),
-        ("usr/share/luci/menu.d/luci-app-leigod.json", "root/usr/share/luci/menu.d/luci-app-leigod.json", 0o644),
-        ("usr/share/rpcd/acl.d/luci-app-leigod.json", "root/usr/share/rpcd/acl.d/luci-app-leigod.json", 0o644),
-        ("usr/share/leigod/manifest.sha256", "root/usr/share/leigod/manifest.sha256", 0o644),
-        ("usr/libexec/rpcd/luci.leigod", "root/usr/libexec/rpcd/luci.leigod", 0o755),
-        ("usr/lib/leigod/common.sh", "root/usr/lib/leigod/common.sh", 0o644),
-        ("usr/lib/leigod/deps-check.sh", "root/usr/lib/leigod/deps-check.sh", 0o644),
-        ("usr/lib/leigod/watchdog.sh", "root/usr/lib/leigod/watchdog.sh", 0o755),
-        ("usr/lib/leigod/oss.sh", "root/usr/lib/leigod/oss.sh", 0o755),
-        ("usr/lib/leigod/core-installer.sh", "root/usr/lib/leigod/core-installer.sh", 0o755),
-        ("usr/lib/leigod/client.uc", "root/usr/lib/leigod/client.uc", 0o755),
-        ("etc/init.d/leigod", "root/etc/init.d/leigod", 0o755),
-        ("etc/hotplug.d/firewall/99-leigod", "root/etc/hotplug.d/firewall/99-leigod", 0o644),
-        ("etc/uci-defaults/99-luci-app-leigod", "root/etc/uci-defaults/99-luci-app-leigod", 0o755),
-        ("etc/config/leigod", "root/etc/config/leigod", 0o644),
-        ("lib/upgrade/keep.d/luci-app-leigod", "root/lib/upgrade/keep.d/luci-app-leigod", 0o644),
-        ("usr/share/luci/i18n/luci-app-leigod.en.po", "po/en/luci-app-leigod.po", 0o644),
-        ("usr/share/luci/i18n/luci-app-leigod.zh_Hans.po", "po/zh_Hans/luci-app-leigod.po", 0o644),
-    ]
+    # Executable bits are explicit because a Windows checkout cannot carry them.
+    executable_files = {
+        "etc/init.d/leigod",
+        "etc/hotplug.d/firewall/99-leigod",
+        "etc/uci-defaults/99-luci-app-leigod",
+        "usr/libexec/rpcd/luci.leigod",
+        "usr/lib/leigod/watchdog.sh",
+        "usr/lib/leigod/oss.sh",
+        "usr/lib/leigod/core-installer.sh",
+        "usr/lib/leigod/client.uc",
+    }
 
+    # Walk the trees instead of maintaining a second file list that can drift
+    # from what the Makefile installs.
     entries = []
-    for arcname, rel_path, mode in file_map:
-        disk_path = os.path.join(src_root, rel_path)
-        if not os.path.isfile(disk_path):
-            raise FileNotFoundError(f"Required package file missing: {disk_path}")
-        entries.append((arcname, read_normalized(disk_path), mode))
+    for top, arc_prefix in (("root", ""), ("htdocs", "www/")):
+        base = os.path.join(src_root, top)
+        for dirpath, dirnames, filenames in os.walk(base):
+            dirnames.sort()
+            for name in sorted(filenames):
+                disk_path = os.path.join(dirpath, name)
+                rel = os.path.relpath(disk_path, base).replace(os.sep, "/")
+                arcname = arc_prefix + rel
+                mode = 0o755 if (not arc_prefix and rel in executable_files) else 0o644
+                entries.append((arcname, read_normalized(disk_path), mode))
 
     # Compile zh_Hans and en .po into OpenWrt LuCI binary .lmo for zh-CN + en-US GUI support
     for lmo_name, po_rel in (
@@ -325,48 +317,14 @@ def collect_luci_package_inputs(src_root: str) -> tuple:
     post_install = (
         "#!/bin/sh\n"
         "[ -n \"${IPKG_INSTROOT}\" ] && exit 0\n"
-        "chmod 0755 /etc/init.d/leigod /usr/libexec/rpcd/luci.leigod "
-        "/usr/lib/leigod/watchdog.sh /usr/lib/leigod/oss.sh /usr/lib/leigod/core-installer.sh /usr/lib/leigod/client.uc 2>/dev/null || true\n"
-        "ln -sf /tmp/leigod_qr.jpg /www/luci-static/resources/leigod/qr.jpg 2>/dev/null || true\n"
-        "rm -f /www/luci-static/resources/view/leigod/control.js /usr/lib/leigod/revanced.sh /usr/lib/leigod/leigod-rv-bridge 2>/dev/null || true\n"
-        "if command -v uci >/dev/null 2>&1; then\n"
-        "    cm=$(uci -q get leigod.base.control_mode 2>/dev/null || true)\n"
-        "    case \"$cm\" in\n"
-        "        revanced) uci set leigod.base.control_mode='emulate'; uci set leigod.base.core_engine='oss'; uci commit leigod 2>/dev/null || true ;;\n"
-        "        pc_luci) uci set leigod.base.control_mode='emulate'; uci commit leigod 2>/dev/null || true ;;\n"
-        "        mobile_app|\"\") uci set leigod.base.control_mode='companion'; uci commit leigod 2>/dev/null || true ;;\n"
-        "    esac\n"
-        "fi\n"
-        "if [ -f /usr/lib/leigod/common.sh ]; then\n"
-        "    . /usr/lib/leigod/common.sh\n"
-        "    leigod_disable_legacy_procd_acc\n"
-        "    leigod_ensure_accelerator_uci\n"
-        "    leigod_ensure_firewall_ports\n"
-        "fi\n"
-        "/etc/init.d/leigod enable 2>/dev/null || true\n"
-        "rm -f /tmp/luci-indexcache.* 2>/dev/null || true\n"
-        "rm -rf /tmp/luci-modulecache/ 2>/dev/null || true\n"
-        "if [ -x /etc/init.d/rpcd ]; then\n"
-        "    /etc/init.d/rpcd restart 2>/dev/null || /etc/init.d/rpcd reload 2>/dev/null || killall -HUP rpcd 2>/dev/null || true\n"
-        "else\n"
-        "    killall -HUP rpcd 2>/dev/null || true\n"
-        "fi\n"
-        "if command -v ubus >/dev/null 2>&1 && command -v jsonfilter >/dev/null 2>&1; then\n"
-        "    for sid in $(ubus call session list 2>/dev/null | jsonfilter -e '@[*].ubus_rpc_session' 2>/dev/null); do\n"
-        "        [ \"$sid\" = \"00000000000000000000000000000000\" ] && continue\n"
-        "        ubus call session grant \"{\\\"ubus_rpc_session\\\":\\\"$sid\\\",\\\"scope\\\":\\\"ubus\\\",\\\"objects\\\":[[\\\"luci.leigod\\\",\\\"*\\\"]]}\" >/dev/null 2>&1 || true\n"
-        "    done\n"
-        "fi\n"
+        "sh /usr/lib/leigod/postinst.sh\n"
         "exit 0\n"
     ).encode("utf-8")
 
     pre_deinstall = (
         "#!/bin/sh\n"
         "[ -n \"${IPKG_INSTROOT}\" ] && exit 0\n"
-        "if [ -x /etc/init.d/leigod ]; then\n"
-        "    /etc/init.d/leigod stop 2>/dev/null || true\n"
-        "    /etc/init.d/leigod disable 2>/dev/null || true\n"
-        "fi\n"
+        "sh /usr/lib/leigod/preuninst.sh\n"
         "exit 0\n"
     ).encode("utf-8")
 

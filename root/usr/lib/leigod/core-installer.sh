@@ -23,11 +23,11 @@ _manifest_hash() {
 
 _verify_sha256() {
 	local file="$1" expected="$2" actual
-	[ -n "$expected" ] || return 0
-	command -v sha256sum >/dev/null 2>&1 || {
-		_ilog "Warning: sha256sum not available; skipping checksum check"
-		return 0
-	}
+	[ -n "$expected" ] || return 1
+	if ! command -v sha256sum >/dev/null 2>&1; then
+		_ilog "Error: sha256sum not available; refusing to install unverified core"
+		return 1
+	fi
 	actual=$(sha256sum "$file" 2>/dev/null | awk '{print $1}')
 	if [ "$actual" != "$expected" ]; then
 		_ilog "SHA-256 mismatch for ${file}: expected=${expected}, actual=${actual}"
@@ -141,17 +141,18 @@ do_install() {
 		fi
 	fi
 
-	# 2. Verify pinned SHA-256 if present in manifest
+	# 2. Verify pinned SHA-256 (mandatory unless --skip-verify is explicit)
 	if [ "$skip_verify" -eq 0 ]; then
 		local expected_hash
 		expected_hash=$(_manifest_hash "$bundle_name")
-		if [ -n "$expected_hash" ]; then
-			if ! _verify_sha256 "$tmp_tar" "$expected_hash"; then
-				rm -f "$tmp_tar"
-				return 1
-			fi
-		else
-			_ilog "No pinned SHA-256 in manifest for ${bundle_name}; proceeding with archive structure check"
+		if [ -z "$expected_hash" ]; then
+			rm -f "$tmp_tar"
+			_ilog "No pinned SHA-256 in manifest for ${bundle_name}; refusing unverified install (use --skip-verify only for a trusted local bundle)"
+			return 1
+		fi
+		if ! _verify_sha256 "$tmp_tar" "$expected_hash"; then
+			rm -f "$tmp_tar"
+			return 1
 		fi
 	fi
 
@@ -159,9 +160,21 @@ do_install() {
 	[ -x /etc/init.d/leigod ] && /etc/init.d/leigod stop >/dev/null 2>&1 || true
 	leigod_disable_legacy_procd_acc
 
-	# 4. Extract only proprietary core binary and xdb database
+	# 4. Reject unsafe archive members, then extract into a private directory
 	rm -rf "$tmp_extract"
 	mkdir -p "$tmp_extract" "$LEIGOD_SBIN_DIR" "$LEIGOD_CONFIG_DIR" || return 1
+	chmod 0700 "$tmp_extract" 2>/dev/null || true
+	local members
+	if ! members=$(tar -tzf "$tmp_tar" 2>>"$LEIGOD_INSTALL_LOG"); then
+		rm -rf "$tmp_extract" "$tmp_tar"
+		_ilog "Failed to list ${bundle_name}"
+		return 1
+	fi
+	if printf '%s\n' "$members" | grep -Eq '(^/|(^|/)\.\.(/|$))'; then
+		rm -rf "$tmp_extract" "$tmp_tar"
+		_ilog "Bundle contains unsafe member paths; refusing to extract"
+		return 1
+	fi
 	if ! tar -xzf "$tmp_tar" -C "$tmp_extract" 2>>"$LEIGOD_INSTALL_LOG"; then
 		rm -rf "$tmp_extract" "$tmp_tar"
 		_ilog "Failed to extract ${bundle_name}"
@@ -171,7 +184,7 @@ do_install() {
 
 	local bin_src="${tmp_extract}/${LEIGOD_BINARY_PREFIX}.${arch}"
 	local xdb_src="${tmp_extract}/ipdatacloud_country.xdb"
-	if [ ! -f "$bin_src" ] || [ ! -f "$xdb_src" ]; then
+	if [ ! -f "$bin_src" ] || [ ! -f "$xdb_src" ] || [ -L "$bin_src" ] || [ -L "$xdb_src" ]; then
 		rm -rf "$tmp_extract"
 		_ilog "Bundle incomplete: missing binary or ipdatacloud_country.xdb"
 		return 1

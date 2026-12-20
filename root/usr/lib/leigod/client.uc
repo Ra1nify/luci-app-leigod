@@ -10,6 +10,7 @@ import * as fs from 'fs';
 
 const SESSION_DIR   = '/etc/leigod';
 const SESSION_FILE  = '/etc/leigod/session.json';
+const SESSION_LOCK  = '/etc/leigod/.session.lock';
 const PC_STATE_FILE = '/tmp/leigod_pc_state.json';
 const GAME_INDEX    = '/tmp/leigod_games_index.json';
 const GAME_INDEX_GZ = '/etc/leigod/games_index.json.gz';
@@ -21,6 +22,7 @@ const IP_GEO_CACHE  = '/tmp/leigod_ip_geo.json';
 const PROV_DELAY_CACHE = '/tmp/leigod_province_delay.json';
 const PROV_DELAY_URL = 'https://update.leigod.com/pc/game_list/province_delay/province_delay.json';
 const IDLE_METER    = '/tmp/leigod_idle_meter.state';
+const PING_CACHE    = '/tmp/leigod_ping_cache.json';
 const CLIENT_VER    = '11.3.3.5';
 const ENGINE_VER    = '2.1.26.2';
 const GAME_LIST_URL = 'https://update.leigod.com/pc/game_list/pc_leigod2025v11301_game_list_zh_CN_1.json';
@@ -50,6 +52,26 @@ function tmp_path(tag) {
 
 function gen_id(prefix) {
 	return sprintf('%s_%d_%04x', prefix || 'id', time(), math_rand() & 0xffff);
+}
+
+function is_ipv4(v) {
+	let m = match(trim(sprintf('%s', v || '')), /^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$/);
+	if (!m)
+		return false;
+	for (let i = 1; i <= 4; i++) {
+		if (int(m[i]) > 255)
+			return false;
+	}
+	return true;
+}
+
+function is_mac(v) {
+	return match(lc(trim(sprintf('%s', v || ''))), /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/) != null;
+}
+
+// POSIX single-quote escaping for values passed into a shell command line.
+function sh_quote(s) {
+	return "'" + replace(sprintf('%s', s || ''), /'/g, "'\\''") + "'";
 }
 
 function rc4(data, key) {
@@ -246,15 +268,60 @@ function make_hardware_id(salt) {
 	return 'lgdv11_' + hex;
 }
 
+// Serialize session read-modify-write across concurrent client.uc processes
+// (LuCI RPC, watchdog sync/keepalive). Lock is a directory: mkdir is atomic.
+let _session_lock_held = false;
+let _session_lock_token = null;
+
+function acquire_session_lock() {
+	if (_session_lock_held)
+		return;
+	fs.mkdir(SESSION_DIR);
+	for (let w = 0; w < 100; w++) {
+		if (fs.mkdir(SESSION_LOCK)) {
+			_session_lock_token = sprintf('%d.%d', time(), math_rand());
+			fs.writefile(SESSION_LOCK + '/owner', _session_lock_token);
+			_session_lock_held = true;
+			return;
+		}
+		let st = fs.stat(SESSION_LOCK);
+		if (!st)
+			return; // parent missing/read-only: do not stall the caller
+		// Steal stale lock (crashed writer); future mtime means clock went backwards.
+		if (st.mtime && (time() < st.mtime || (time() - st.mtime) > 120)) {
+			fs.unlink(SESSION_LOCK + '/owner');
+			fs.rmdir(SESSION_LOCK);
+			continue;
+		}
+		sleep(50);
+	}
+	// Proceed unlocked rather than blocking the RPC forever; unique tmp names
+	// still prevent partially written session files.
+}
+
+function release_session_lock() {
+	if (!_session_lock_held)
+		return;
+	let owner = trim(fs.readfile(SESSION_LOCK + '/owner') || '');
+	// Never remove a lock that was stolen and re-acquired by another process.
+	if (_session_lock_token != null && owner == _session_lock_token) {
+		fs.unlink(SESSION_LOCK + '/owner');
+		fs.rmdir(SESSION_LOCK);
+	}
+	_session_lock_held = false;
+	_session_lock_token = null;
+}
+
 function save_session(s) {
 	fs.mkdir(SESSION_DIR);
-	let tmp = SESSION_FILE + '.tmp';
+	let tmp = sprintf('%s.tmp.%d.%d', SESSION_FILE, time(), math_rand());
 	fs.writefile(tmp, sprintf('%J\n', s));
 	fs.chmod(tmp, 0600);
 	fs.rename(tmp, SESSION_FILE);
 }
 
 function load_session() {
+	acquire_session_lock();
 	let raw = fs.readfile(SESSION_FILE);
 	let s = {};
 	if (raw) {
@@ -270,9 +337,9 @@ function load_session() {
 	if (type(s.accounts) != 'array') { s.accounts = []; dirty = true; }
 	if (type(s.game_presets) != 'array') { s.game_presets = []; dirty = true; }
 	if (type(s.device_presets) != 'array') { s.device_presets = []; dirty = true; }
-	if (type(s.active_account_id) != 'string') s.active_account_id = '';
-	if (type(s.active_game_preset_id) != 'string') s.active_game_preset_id = '';
-	if (type(s.active_device_preset_id) != 'string') s.active_device_preset_id = '';
+	if (type(s.active_account_id) != 'string') { s.active_account_id = sprintf('%s', s.active_account_id || ''); dirty = true; }
+	if (type(s.active_game_preset_id) != 'string') { s.active_game_preset_id = sprintf('%s', s.active_game_preset_id || ''); dirty = true; }
+	if (type(s.active_device_preset_id) != 'string') { s.active_device_preset_id = sprintf('%s', s.active_device_preset_id || ''); dirty = true; }
 
 	// One-time destructive migration from pre-v1.5 single-account / legacy schema
 	if (s.account_token) {
@@ -299,6 +366,12 @@ function load_session() {
 				valid: true,
 				last_error: ''
 			});
+		} else if (s.account_token) {
+			// Keep an existing account entry usable if its token was lost.
+			for (let a in s.accounts) {
+				if (a && a.nn_id == nnid && !a.account_token)
+					a.account_token = s.account_token;
+			}
 		}
 		if (!s.active_account_id)
 			s.active_account_id = nnid;
@@ -438,6 +511,15 @@ function mask_account(a, activeId) {
 		nickname: a.nickname || '',
 		mobile_num: a.mobile_num || '',
 		expired_time: a.expired_time || '',
+		expired_time_second: a.expired_time_second || '',
+		expired_time_stamp: int(a.expired_time_stamp || 0),
+		user_pause_time_stamp: int(a.user_pause_time_stamp || 0),
+		is_pay_user: int(a.is_pay_user || 0),
+		experience_time_stamp: int(a.expired_experience_time_stamp || 0),
+		nn_number: a.nn_number || '',
+		first_pay_time: a.first_pay_time || '',
+		create_time: a.create_time || '',
+		game_time: (type(a.game_time) == 'array') ? a.game_time : [],
 		pause_status: a.pause_status,
 		province_code: a.province_code || '',
 		province_name: a.province_name || '',
@@ -489,8 +571,8 @@ function build_qs(ctx, includeToken) {
 	return qs;
 }
 
-function api1_post(path, bodyObj, ctx, includeToken) {
-	let url = 'https://api1.leigod.com' + path + '?' + build_qs(ctx, includeToken);
+function api_post_host(host, path, bodyObj, ctx, includeToken) {
+	let url = host + path + '?' + build_qs(ctx, includeToken);
 	let enc = lg_encrypt(bodyObj || {});
 	if (!enc)
 		return { code: -1, msg: 'Failed to encrypt request payload' };
@@ -504,6 +586,18 @@ function api1_post(path, bodyObj, ctx, includeToken) {
 	if (type(dec) == 'object')
 		return dec;
 	return { code: -1, msg: 'Failed to decrypt response' };
+}
+
+function api1_post(path, bodyObj, ctx, includeToken) {
+	return api_post_host('https://api1.leigod.com', path, bodyObj, ctx, includeToken);
+}
+
+function secapi1_post(path, bodyObj, ctx, includeToken) {
+	return api_post_host('https://secapi1.leigod.com', path, bodyObj, ctx, includeToken);
+}
+
+function secapiv11_post(path, bodyObj, ctx, includeToken) {
+	return api_post_host('https://secapiv11.leigod.com', path, bodyObj, ctx, includeToken);
 }
 
 function acct_ctx(acct, s) {
@@ -603,7 +697,8 @@ function resolve_mac_entry(macRaw, fallbackName, fallbackIp, tbl) {
 	let st    = (mac != '' && tbl.static_hosts[mac]) ? tbl.static_hosts[mac] : null;
 
 	let liveIp = arpIp || (lease && lease.ip) || (st && st.ip) || '';
-	let ip = liveIp || trim(fallbackIp || '');
+	let fallback = trim(sprintf('%s', fallbackIp || ''));
+	let ip = liveIp || (is_ipv4(fallback) ? fallback : '');
 	let name = trim(fallbackName || '') || (lease && lease.hostname) || (st && st.name) || '';
 	let online = (arpIp != '');
 
@@ -686,6 +781,11 @@ function load_pc_state() {
 	try { return json(raw); } catch (e) { return null; }
 }
 
+function acceleration_active() {
+	let st = load_pc_state();
+	return !!(st && st.active);
+}
+
 // ---------------------------------------------------------------------------
 // Commands: QR Multi-Account & Validity Ping
 // ---------------------------------------------------------------------------
@@ -740,6 +840,14 @@ function save_logged_in_account(s, u, ctx, hwId) {
 		mobile_num: u.mobile_num || '',
 		account_token: u.account_token,
 		expired_time: u.expired_time || '',
+		expired_time_second: u.expired_time_second || '',
+		expired_time_stamp: int(u.expired_time_stamp || 0),
+		user_pause_time_stamp: int(u.user_pause_time_stamp || 0),
+		is_pay_user: int(u.is_pay_user || 0),
+		expired_experience_time_stamp: int(u.expired_experience_time_stamp || 0),
+		nn_number: u.nn_number || '',
+		first_pay_time: u.first_pay_time || '',
+		create_time: u.create_time || '',
 		pause_status: u.pause_status,
 		province_code: ctx.province_code,
 		province_name: ctx.province_name,
@@ -939,36 +1047,169 @@ function cmd_login_sms(params) {
 	};
 }
 
+function _acct_sig(a) {
+	return sprintf('%s|%s|%s|%s', a.valid, a.last_error, a.expired_time, a.pause_status);
+}
+
+// Format remaining seconds like the server does ("8752小时19分50秒").
+function fmt_duration_zh(sec) {
+	let n = int(sec || 0);
+	if (n < 0) n = 0;
+	let h = int(n / 3600), m = int((n % 3600) / 60), s = n % 60;
+	return (h > 0) ? sprintf('%d小时%d分%d秒', h, m, s) : sprintf('%d分%d秒', m, s);
+}
+
+function detect_telecom_isp(acct, s) {
+	let res = secapiv11_post('/client/user/telecom/state/v2', {}, acct_ctx(acct, s), true);
+	if (res && res.code == 0 && res.data && int(res.data.is_telecom_user || 0) == 1)
+		return '电信';
+	return '';
+}
+
 function ping_single_account(acct, s) {
 	if (!acct || !acct.account_token) {
+		let changed = false;
 		if (acct) {
+			let before = _acct_sig(acct);
 			acct.valid = false;
 			acct.last_error = 'Missing token';
 			acct.last_ping_at = time();
+			changed = (_acct_sig(acct) != before);
 		}
-		return { ok: false, network_error: false, error: 'Missing token' };
+		return { ok: false, network_error: false, error: 'Missing token', changed: changed };
 	}
 
+	let before = _acct_sig(acct);
 	let res = api1_post('/client/pause/status', {}, acct_ctx(acct, s), true);
 	acct.last_ping_at = time();
 
 	if (!res || res.code == -1) {
 		// Keep previous validity on network timeout
-		return { ok: false, network_error: true, error: (res && res.msg) || 'Network unreachable' };
+		return { ok: false, network_error: true, error: (res && res.msg) || 'Network unreachable', changed: false };
 	}
 
 	if (res.code == 0 && res.data) {
 		acct.valid = true;
 		acct.last_error = '';
 		acct.expired_time = res.data.expired_time || acct.expired_time || '';
+		acct.expired_time_second = res.data.expired_time_second || acct.expired_time_second || '';
+		acct.expired_time_stamp = int(res.data.expired_time_stamp || 0);
+		acct.user_pause_time_stamp = int(res.data.user_pause_time_stamp || 0);
+		acct.is_pay_user = int(res.data.is_pay_user || 0);
+		acct.experience_time = int(res.data.experience_time || 0);
+		acct.expired_experience_time_stamp = int(res.data.expired_experience_time_stamp || 0);
+		acct.expired_experience_time_name = res.data.expired_experience_time_name || '';
+		acct.nn_number = res.data.nn_number || acct.nn_number || '';
+		acct.first_pay_time = res.data.first_pay_time || acct.first_pay_time || '';
+		acct.create_time = res.data.create_time || acct.create_time || '';
+		if (type(res.data.game_time) == 'array')
+			acct.game_time = res.data.game_time;
 		acct.pause_status = res.data.pause_status;
-		return { ok: true, network_error: false, data: res.data };
+		// One-time ISP correction from telecom state (secapiv11).
+		let ispChanged = false;
+		if (!acct.isp_checked) {
+			acct.isp_checked = true;
+			let det = detect_telecom_isp(acct, s);
+			if (det && det != acct.isp) {
+				acct.isp = det;
+				ispChanged = true;
+			}
+		}
+		return { ok: true, network_error: false, data: res.data, changed: ((_acct_sig(acct) != before) || ispChanged) };
 	}
 
 	// Explicit authentication/token rejection from Leigod API
 	acct.valid = false;
 	acct.last_error = (res && res.msg) || sprintf('Auth error (%d)', int(res.code || -1));
-	return { ok: false, network_error: false, error: acct.last_error };
+	return { ok: false, network_error: false, error: acct.last_error, changed: (_acct_sig(acct) != before) };
+}
+
+// Short-lived ping cache in tmpfs: the overview polls account_status frequently
+// and must not hit the cloud API (or flash) on every tick.
+function ping_cache_read() {
+	let raw = fs.readfile(PING_CACHE);
+	if (!raw) return {};
+	try {
+		let c = json(raw);
+		return (c && type(c) == 'object') ? c : {};
+	} catch (e) {
+		return {};
+	}
+}
+
+function ping_cache_store(c) {
+	let out = {}, n = 0, now = time();
+	for (let k, v in c) {
+		if (!v || (now - int(v.ts || 0)) >= 86400) continue;
+		if (n >= 50) break;
+		out[k] = v;
+		n++;
+	}
+	fs.writefile(PING_CACHE, sprintf('%J\n', out));
+	fs.chmod(PING_CACHE, 0600);
+}
+
+function ping_account_cached(acct, s, maxAge, force) {
+	if (!acct || !acct.account_token)
+		return ping_single_account(acct, s);
+
+	let key = sprintf('%s', acct.nn_id || '');
+	// login_time changes on every re-login, so the cache invalidates on new tokens
+	// without persisting any token material in /tmp.
+	let fingerprint = sprintf('%s', acct.login_time || '');
+	let c = ping_cache_read();
+	let e = (key != '') ? c[key] : null;
+
+	if (!force && e && e.tk == fingerprint && (time() - int(e.ts || 0)) < maxAge) {
+		acct.valid = e.valid;
+		acct.last_error = e.error || '';
+		acct.expired_time = e.expired_time || acct.expired_time || '';
+		acct.pause_status = e.pause_status;
+		// Recompute the live remaining seconds from the cached stamp:
+		// it only counts down while the timer is running.
+		let stamp = int(e.stamp || 0);
+		if (stamp > 0) {
+			let live = stamp;
+			if (int(e.pause_status || 0) == 0) {
+				live = stamp - (time() - int(e.ts || 0));
+				if (live < 0) live = 0;
+			}
+			acct.expired_time_stamp = live;
+			acct.expired_time_second = fmt_duration_zh(live);
+		} else {
+			acct.expired_time_second = e.second || acct.expired_time_second || '';
+			acct.expired_time_stamp = int(acct.expired_time_stamp || 0);
+		}
+		acct.user_pause_time_stamp = int(e.user_pause_stamp || acct.user_pause_time_stamp || 0);
+		acct.is_pay_user = int(e.is_pay_user || 0);
+		acct.expired_experience_time_stamp = int(e.exp_stamp || 0);
+		acct.nn_number = e.nn_number || acct.nn_number || '';
+		acct.first_pay_time = e.first_pay_time || acct.first_pay_time || '';
+		acct.create_time = e.create_time || acct.create_time || '';
+		return { ok: (e.valid !== false), network_error: false, changed: false, cached: true };
+	}
+
+	let pr = ping_single_account(acct, s);
+	if (key != '') {
+		c[key] = {
+			ts: time(),
+			tk: fingerprint,
+			valid: acct.valid,
+			error: acct.last_error || '',
+			expired_time: acct.expired_time || '',
+			second: acct.expired_time_second || '',
+			stamp: int(acct.expired_time_stamp || 0),
+			user_pause_stamp: int(acct.user_pause_time_stamp || 0),
+			is_pay_user: int(acct.is_pay_user || 0),
+			exp_stamp: int(acct.expired_experience_time_stamp || 0),
+			nn_number: acct.nn_number || '',
+			first_pay_time: acct.first_pay_time || '',
+			create_time: acct.create_time || '',
+			pause_status: acct.pause_status
+		};
+		ping_cache_store(c);
+	}
+	return pr;
 }
 
 function cmd_ping_accounts(params) {
@@ -981,8 +1222,8 @@ function cmd_ping_accounts(params) {
 		let a = s.accounts[i];
 		if (!a) continue;
 		if (targetId != '' && a.nn_id != targetId) continue;
-		let pr = ping_single_account(a, s);
-		anyChanged = true;
+		let pr = ping_account_cached(a, s, 60, targetId != '');
+		if (pr.changed) anyChanged = true;
 		push(results, {
 			nn_id: a.nn_id,
 			valid: (a.valid !== false),
@@ -1014,6 +1255,8 @@ function cmd_switch_account(params) {
 	}
 	if (!found)
 		return { code: 1, message: 'Account instance not found' };
+	if (acceleration_active())
+		return { code: 1, message: 'Acceleration is active; stop it before switching accounts' };
 
 	s.active_account_id = targetId;
 	save_session(s);
@@ -1031,6 +1274,8 @@ function cmd_delete_account(params) {
 	let targetId = (params && params.nn_id) ? sprintf('%s', params.nn_id) : s.active_account_id;
 	if (!targetId)
 		return { code: 1, message: 'No account specified' };
+	if (acceleration_active())
+		return { code: 1, message: 'Acceleration is active; stop it before removing accounts' };
 
 	let next = [];
 	for (let a in s.accounts) {
@@ -1053,7 +1298,7 @@ function cmd_delete_account(params) {
 
 function read_idle_meter() {
 	let txt = fs.readfile(IDLE_METER);
-	let m = { bytes: 0, delta: 0, idle_secs: 0, timeout: int(uci_get('leigod.base.idle_timeout', '300')) || 300 };
+	let m = { bytes: 0, delta: 0, idle_secs: 0, timeout: int(uci_get('leigod.base.idle_timeout', '300')) || 300, interval: 10 };
 	if (!txt) return m;
 	for (let line in split(txt, '\n')) {
 		let kv = split(trim(line), '=');
@@ -1061,6 +1306,167 @@ function read_idle_meter() {
 			m[kv[0]] = int(kv[1]);
 	}
 	return m;
+}
+
+function read_start_guard() {
+	let enabled = (uci_get('leigod.base.start_guard', '0') == '1');
+	let timeout = int(uci_get('leigod.base.start_timeout', '600')) || 600;
+	if (timeout < 15) timeout = 15;
+	if (timeout > 7200) timeout = 7200;
+
+	let armedAt = 0, seen = 0, started = false;
+	let txt = fs.readfile('/tmp/leigod_start_guard.state');
+	if (txt) {
+		for (let line in split(txt, '\n')) {
+			let kv = split(trim(line), '=');
+			if (length(kv) != 2) continue;
+			if (kv[0] == 'armed_at') armedAt = int(kv[1]);
+			else if (kv[0] == 'seen') seen = int(kv[1]);
+			else if (kv[0] == 'started') started = (kv[1] == '1');
+		}
+	}
+
+	let armed = (armedAt > 0 && !started);
+	let remaining = 0;
+	if (armed) {
+		remaining = timeout - (time() - armedAt);
+		if (remaining < 0) remaining = 0;
+	}
+	return {
+		enabled: enabled,
+		timeout: timeout,
+		armed: armed,
+		started: started,
+		remaining: remaining,
+		seen_bytes: seen
+	};
+}
+
+function _oss_running() {
+	let p = fs.popen('/usr/lib/leigod/oss.sh status 2>/dev/null', 'r');
+	let out = p ? trim(p.read('all') || '') : '';
+	if (p) p.close();
+	return out == 'running';
+}
+
+function _stock_running() {
+	let p = fs.popen('. /usr/lib/leigod/common.sh; leigod_is_running && echo yes 2>/dev/null', 'r');
+	let out = p ? trim(p.read('all') || '') : '';
+	if (p) p.close();
+	return out == 'yes';
+}
+
+function _nft_counter_bytes(tableName, counterName) {
+	let p = fs.popen(sprintf('nft list counter %s %s 2>/dev/null', tableName, counterName), 'r');
+	let txt = p ? (p.read('all') || '') : '';
+	if (p) p.close();
+	let m = match(txt, /bytes\s+([0-9]+)/);
+	return m ? int(m[1]) : -1;
+}
+
+function _oss_byte_counter() {
+	let p = fs.popen('/usr/lib/leigod/oss.sh bytes 2>/dev/null', 'r');
+	let out = p ? trim(p.read('all') || '') : '';
+	if (p) p.close();
+	return match(out, /^[0-9]+$/) ? int(out) : -1;
+}
+
+// Shared "is the game actually accelerated" detector used by the UI check and
+// by the startup guard. It reports evidence, not just a boolean.
+function detect_game_activity() {
+	let st = load_pc_state();
+	let active = !!(st && st.active);
+	let ossMode = is_oss_mode();
+	let ossRunning = ossMode ? _oss_running() : false;
+	let stockRunning = ossMode ? false : _stock_running();
+	let coreRunning = ossRunning || stockRunning;
+
+	let accConns = 0, bypassConns = 0, fallbackConns = 0, accBytes = 0;
+	let targets = [], seenTarget = {};
+
+	if (ossRunning) {
+		let cj = null;
+		let craw = http_get_raw('http://127.0.0.1:19093/connections', 2);
+		if (craw) {
+			try { cj = json(craw); } catch (e) {}
+		}
+		for (let conn in ((cj && cj.connections) || [])) {
+			let md = conn && conn.metadata;
+			if (!md) continue;
+			let act = md.action || 'ACC';
+			let nbytes = int(conn.upload || 0) + int(conn.download || 0);
+			if (act == 'ACC') { accConns++; accBytes = accBytes + nbytes; }
+			else if (act == 'BYPASS') bypassConns++;
+			else fallbackConns++;
+			let host = md.host || '';
+			let dest = sprintf('%s:%s', md.destinationIP || '', md.destinationPort || '');
+			let key = act + '|' + host + '|' + dest;
+			if (!seenTarget[key] && length(targets) < 12) {
+				seenTarget[key] = true;
+				push(targets, { action: act, host: host, dest: dest, bytes: nbytes });
+			}
+		}
+	} else if (stockRunning) {
+		// Stock core: approximate from the tunnel log (no structured API).
+		let p = fs.popen('tail -n 200 /tmp/acc/log/acc_PC.log 2>/dev/null', 'r');
+		let txt = p ? (p.read('all') || '') : '';
+		if (p) p.close();
+		for (let line in split(txt, '\n')) {
+			let isAcc = (index(line, 'is_acc(1)') > -1);
+			let isBy = (index(line, 'is_acc(0)') > -1);
+			if (!isAcc && !isBy) continue;
+			if (isAcc) accConns++; else bypassConns++;
+			let mdst = match(line, /to dest ([0-9.]+:[0-9]+)/);
+			let mhost = match(line, /domain\(([^)]*)\)/);
+			let dest = mdst ? mdst[1] : '';
+			let host = mhost ? mhost[1] : '';
+			let key = (isAcc ? 'ACC' : 'BYPASS') + '|' + host + '|' + dest;
+			if (!seenTarget[key] && length(targets) < 12) {
+				seenTarget[key] = true;
+				push(targets, { action: (isAcc ? 'ACC' : 'BYPASS'), host: host, dest: dest, bytes: 0 });
+			}
+		}
+	}
+
+	// Live byte delta over a 2s sample of the cumulative tunnel counter.
+	let totalBytes = -1, liveDelta = -1;
+	let readBytes = ossRunning
+		? _oss_byte_counter
+		: () => _nft_counter_bytes('inet leigod_meter', 'tunnel_bytes');
+	let b1 = coreRunning ? readBytes() : -1;
+	if (b1 >= 0) {
+		sleep(2000);
+		let b2 = readBytes();
+		if (b2 >= b1) {
+			totalBytes = b2;
+			liveDelta = b2 - b1;
+		}
+	}
+
+	let verdict;
+	if (!active && !coreRunning) verdict = 'INACTIVE';
+	else if (active && !coreRunning) verdict = 'STATE_STALE';
+	else if (accConns > 0 && (liveDelta > 0 || accBytes > 0)) verdict = 'ACC_ACTIVE';
+	else if (accConns > 0) verdict = 'ACC_IDLE';
+	else if (bypassConns > 0) verdict = 'BYPASS_ONLY';
+	else verdict = 'NO_TRAFFIC';
+
+	return {
+		code: 0,
+		verdict: verdict,
+		core_engine: get_core_engine(),
+		core_running: coreRunning,
+		pc_state_active: active,
+		acc_conns: accConns,
+		bypass_conns: bypassConns,
+		fallback_conns: fallbackConns,
+		acc_bytes: accBytes,
+		total_bytes: totalBytes,
+		live_delta_bytes: liveDelta,
+		targets: targets,
+		start_guard: read_start_guard(),
+		checked_at: time()
+	};
 }
 
 function lookup_ip_geo(ip) {
@@ -1071,13 +1477,21 @@ function lookup_ip_geo(ip) {
 	if (rawCache) {
 		try { cache = json(rawCache) || {}; } catch (e) { cache = {}; }
 	}
-	if (cache[ip])
-		return cache[ip];
+	let hit = cache[ip];
+	if (hit) {
+		if (substr(hit, 0, 2) == '- ') {
+			// Negative cache: do not hammer geo providers for unknown IPs.
+			if ((time() - int(substr(hit, 2))) < 600)
+				return '';
+		} else {
+			return hit;
+		}
+	}
 
 	let desc = '';
 
-	// Provider 1: uapis.cn
-	let r1 = http_get_raw('https://uapis.cn/api/v1/network/ipinfo?ip=' + ip, 4);
+	// Provider 1: uapis.cn (HTTPS)
+	let r1 = http_get_raw('https://uapis.cn/api/v1/network/ipinfo?ip=' + ip, 3);
 	if (r1) {
 		try {
 			let j = json(r1);
@@ -1092,30 +1506,12 @@ function lookup_ip_geo(ip) {
 		} catch (e) {}
 	}
 
-	// Provider 2: ip-api.com (zh-CN)
+	// Provider 2: ipwho.is (HTTPS)
 	if (desc == '') {
-		let r2 = http_get_raw('http://ip-api.com/json/' + ip + '?lang=zh-CN&fields=status,country,regionName,city,isp', 4);
+		let r2 = http_get_raw('https://ipwho.is/' + ip, 3);
 		if (r2) {
 			try {
 				let j = json(r2);
-				if (j && j.status == 'success') {
-					let parts = [];
-					if (j.country) push(parts, j.country);
-					if (j.regionName && j.regionName != j.country) push(parts, j.regionName);
-					if (j.city && j.city != j.regionName) push(parts, j.city);
-					if (j.isp) push(parts, j.isp);
-					desc = join(' ', parts);
-				}
-			} catch (e) {}
-		}
-	}
-
-	// Provider 3: ipwho.is
-	if (desc == '') {
-		let r3 = http_get_raw('https://ipwho.is/' + ip, 4);
-		if (r3) {
-			try {
-				let j = json(r3);
 				if (j && j.success === true) {
 					let parts = [];
 					if (j.country) push(parts, j.country);
@@ -1129,10 +1525,15 @@ function lookup_ip_geo(ip) {
 		}
 	}
 
-	if (desc != '') {
-		cache[ip] = desc;
-		fs.writefile(IP_GEO_CACHE, sprintf('%J\n', cache));
-	}
+	// Bound the tmpfs cache; drop it entirely on overflow.
+	let entries = 0;
+	for (let _k in cache)
+		entries++;
+	if (entries > 200)
+		cache = {};
+
+	cache[ip] = (desc != '') ? desc : sprintf('- %d', time());
+	fs.writefile(IP_GEO_CACHE, sprintf('%J\n', cache));
 	return desc;
 }
 
@@ -1155,7 +1556,8 @@ function cmd_tunnel_info() {
 		all_nodes: [],
 		recent_targets: [],
 		idle_stop: uci_get('leigod.base.idle_stop', '0') == '1',
-		idle_meter: meter
+		idle_meter: meter,
+		start_guard: read_start_guard()
 	};
 
 	if (isOss) {
@@ -1182,6 +1584,14 @@ function cmd_tunnel_info() {
 							tcp_fallback: !!sj.tcp_fallback,
 							lrs1_allow: int(sj.lrs1_allow_rules || 0),
 							lrs1_deny: int(sj.lrs1_deny_rules || 0),
+							allow_rules: int(sj.allow_rules || 0),
+							base_allow_mode: sj.base_allow_mode || '',
+							hosts_mode: sj.hosts_mode || '',
+							blocked_rules: int(sj.blocked_rules || 0),
+							blocked_conns: int(sj.blocked_conns || 0),
+							cdn_redirect_rules: int(sj.cdn_redirect_rules || 0),
+							direct_cn: !!sj.direct_cn,
+							fake_ping_port: int(sj.fake_ping_port || 0),
 							acc_conns: int(sj.acc_conns || 0),
 							bypass_conns: int(sj.bypass_conns || 0),
 							fallback_conns: int(sj.fallback_conns || 0),
@@ -1405,8 +1815,8 @@ function cmd_account_status() {
 		};
 	}
 
-	let pr = ping_single_account(acct, s);
-	save_session(s);
+	let pr = ping_account_cached(acct, s, 60, false);
+	if (pr.changed) save_session(s);
 
 	// Official Leigod rule: when timer is paused (locally or from another client),
 	// acceleration MUST be stopped so UI/runtime state never diverges.
@@ -1431,6 +1841,15 @@ function cmd_account_status() {
 		nn_id: acct.nn_id || '',
 		mobile_num: acct.mobile_num || '',
 		expired_time: acct.expired_time || '',
+		expired_time_second: acct.expired_time_second || '',
+		expired_time_stamp: int(acct.expired_time_stamp || 0),
+		user_pause_time_stamp: int(acct.user_pause_time_stamp || 0),
+		is_pay_user: int(acct.is_pay_user || 0),
+		experience_time_stamp: int(acct.expired_experience_time_stamp || 0),
+		nn_number: acct.nn_number || '',
+		first_pay_time: acct.first_pay_time || '',
+		create_time: acct.create_time || '',
+		game_time: (type(acct.game_time) == 'array') ? acct.game_time : [],
 		pause_status: acct.pause_status,
 		province_code: acct.province_code || s.province_code,
 		province_name: acct.province_name || s.province_name,
@@ -1447,6 +1866,33 @@ function cmd_account_status() {
 	};
 }
 
+// Keep the 60s ping cache consistent after an explicit pause/resume action,
+// otherwise the UI keeps showing the old timer state until the cache expires.
+function ping_cache_update_pause(acct, paused) {
+	if (!acct || !acct.nn_id)
+		return;
+	let c = ping_cache_read();
+	let e = c[acct.nn_id] || {};
+	e.ts = time();
+	e.tk = sprintf('%s', acct.login_time || '');
+	e.valid = true;
+	e.error = '';
+	e.expired_time = acct.expired_time || '';
+	e.second = acct.expired_time_second || '';
+	e.stamp = int(acct.expired_time_stamp || 0);
+	e.pause_status = paused ? 1 : 0;
+	c[acct.nn_id] = e;
+	ping_cache_store(c);
+}
+
+function _absorb_expired_fields(acct, data) {
+	if (!data)
+		return;
+	if (data.expired_time) acct.expired_time = data.expired_time;
+	if (data.expired_time_second) acct.expired_time_second = data.expired_time_second;
+	if (data.expired_time_stamp) acct.expired_time_stamp = int(data.expired_time_stamp);
+}
+
 function cmd_pause_time() {
 	let s = load_session();
 	let acct = get_active_account(s);
@@ -1458,7 +1904,9 @@ function cmd_pause_time() {
 	if (res.code == 0 || res.code == 400803) {
 		acct.pause_status = 1;
 		acct.valid = true;
+		_absorb_expired_fields(acct, res.data);
 		save_session(s);
+		ping_cache_update_pause(acct, true);
 		let stoppedAcc = false;
 		let stRaw = fs.readfile(PC_STATE_FILE);
 		if (stRaw) {
@@ -1495,7 +1943,9 @@ function cmd_resume_time() {
 	if (res.code == 0 || res.code == 400802) {
 		acct.pause_status = 0;
 		acct.valid = true;
+		_absorb_expired_fields(acct, res.data);
 		save_session(s);
+		ping_cache_update_pause(acct, false);
 		return { code: 0, message: res.msg || 'Timer resumed' };
 	}
 	if (res.code == 400006 || res.code == 400005 || res.code == 400001) {
@@ -1504,6 +1954,47 @@ function cmd_resume_time() {
 		save_session(s);
 	}
 	return { code: 1, message: res.msg || sprintf('Resume failed (code %d)', res.code) };
+}
+
+// Per-game cumulative acceleration time from secapi speed/stats.
+// Returns { stats: { "<game_id>": <speed_time seconds> } }.
+function cmd_speed_stats(params) {
+	let s = load_session();
+	let acct = get_active_account(s);
+	if (!acct || !acct.account_token)
+		return { code: 1, message: 'No active Emulate account signed in' };
+
+	let ids = [], seen = {};
+	let addId = (raw) => {
+		let n = int(raw || 0);
+		if (n > 0 && !seen[n]) {
+			seen[n] = true;
+			push(ids, n);
+		}
+	};
+	for (let id in ((params && params.game_ids) || []))
+		addId(id);
+	if (length(ids) == 0) {
+		for (let gp in (s.game_presets || []))
+			addId(gp && gp.game_id);
+	}
+	if (length(ids) == 0)
+		return { code: 0, stats: {} };
+	if (length(ids) > 50)
+		ids = slice(ids, 0, 50);
+
+	let res = secapi1_post('/client/user/speed/stats', { game_ids: ids }, acct_ctx(acct, s), true);
+	if (!res || res.code != 0 || type(res.data) != 'array')
+		return { code: 1, message: (res && res.msg) || 'Failed to fetch game speed stats' };
+
+	let stats = {};
+	for (let id in ids)
+		stats[sprintf('%s', id)] = 0;
+	for (let row in res.data) {
+		if (row && row.game_id)
+			stats[sprintf('%s', int(row.game_id))] = int(row.speed_time || 0);
+	}
+	return { code: 0, stats: stats };
 }
 
 // ---------------------------------------------------------------------------
@@ -1572,20 +2063,37 @@ function ensure_game_index() {
 		raw = fs.readfile(GAME_INDEX);
 		if (raw) return raw;
 	}
-	let syncRes = cmd_sync_games();
-	if (syncRes.code != 0)
-		return null;
-	return fs.readfile(GAME_INDEX);
+	// Never download the catalog implicitly inside an RPC: the Mode page would
+	// block for up to 45s. The UI triggers cmd_sync_games explicitly instead.
+	return null;
 }
 
-function cmd_search_games(query, limit) {
+// Official recent-games list (secapi1), returns ordered game ids.
+function cmd_recent_games() {
+	let s = load_session();
+	let acct = get_active_account(s);
+	if (!acct || !acct.account_token)
+		return { code: 1, message: 'No active Emulate account signed in' };
+	let res = secapi1_post('/client/user/recent/query_log/v2', {}, acct_ctx(acct, s), true);
+	if (!res || res.code != 0 || !res.data)
+		return { code: 1, message: (res && res.msg) || 'Failed to fetch recent games' };
+	let ids = [];
+	for (let id in (res.data.game_list || [])) {
+		let n = int(id || 0);
+		if (n > 0)
+			push(ids, n);
+	}
+	return { code: 0, game_ids: ids };
+}
+
+function cmd_search_games(query, limit, ids) {
 	let maxItems = int(limit || 25);
 	if (maxItems < 1) maxItems = 25;
 	if (maxItems > 25) maxItems = 25;
 
 	let raw = ensure_game_index();
 	if (!raw)
-		return { code: 1, message: 'Failed to load or sync PC game catalog' };
+		return { code: 1, message: 'Game catalog not downloaded yet; use Refresh Game Catalog' };
 	let idx;
 	try { idx = json(raw); } catch (e) { return { code: 1, message: 'Corrupt game index cache' }; }
 
@@ -1593,6 +2101,41 @@ function cmd_search_games(query, limit) {
 	let items = [];
 	let games = idx.games || [];
 	let approxBytes = 256;
+
+	// Explicit id list (e.g. official recent games): resolve in given order.
+	if (ids && type(ids) == 'array' && length(ids) > 0) {
+		let byId = {};
+		for (let g in games)
+			byId[g.id] = g;
+		for (let rawId in ids) {
+			let g = byId[int(rawId || 0)];
+			if (!g) continue;
+			let areas = [];
+			for (let a in g.r)
+				push(areas, { id: a.id, title: a.t });
+			let item = {
+				id: g.id,
+				title: g.t,
+				title_en: g.e,
+				label: g.l,
+				areas: areas
+			};
+			let est = length(sprintf('%J', item));
+			if (approxBytes + est > 48000 && length(items) > 0)
+				break;
+			approxBytes += est;
+			push(items, item);
+			if (length(items) >= maxItems)
+				break;
+		}
+		return {
+			code: 0,
+			is_recent_view: false,
+			total_catalog: idx.count || length(games),
+			updated_at: idx.updated_at || 0,
+			items: items
+		};
+	}
 
 	if (q == '') {
 		let s = load_session();
@@ -1824,6 +2367,8 @@ function cmd_line_list(game_id, area_id) {
 				isp: l.isp || '',
 				isp_match: ispMatch,
 				speed_ip: l.speed_ip || '',
+				latitude: l.latitude || '',
+				longitude: l.longitude || '',
 				server_delays: srvDelay,
 				enter_delay: enterDelay,
 				leigod_total_delay: totalDelay,
@@ -1877,6 +2422,7 @@ function cmd_line_list(game_id, area_id) {
 	return {
 		code: 0,
 		exit_alias: res.data.line_exit_alias || '',
+		is_udp_ping: int(res.data.is_udp_ping || 0),
 		user_province: ctx.province_code || '',
 		user_isp: ctx.isp || '',
 		lines: lines
@@ -2297,7 +2843,7 @@ function cmd_start_acc(params) {
 	let sessionDirty = false;
 	for (let i = 0; i < length(presetDevs); i++) {
 		let d = presetDevs[i];
-		if (!d || !d.mac) continue;
+		if (!d || !is_mac(d.mac)) continue;
 		let r = resolve_mac_entry(d.mac, d.name, d.last_ip, tbl);
 		push(watchMacs, r.mac);
 		if (r.live_ip != '' && r.live_ip != d.last_ip) {
@@ -2308,7 +2854,7 @@ function cmd_start_acc(params) {
 			d.name = r.name;
 			sessionDirty = true;
 		}
-		if (r.ip != '') {
+		if (r.ip != '' && is_ipv4(r.ip)) {
 			push(accDevices, {
 				device_ip: r.ip,
 				device_mac: r.mac
@@ -2328,10 +2874,12 @@ function cmd_start_acc(params) {
 
 	// Fast path: if preset already specifies a line_id > 0, skip cloud line_list lookup
 	// and only fall back to line_list if /client/startacc rejects the line.
+	let lineCache = null;
 	let resolveBestLine = () => {
-		let ll = cmd_line_list(gid, aid);
+		let ll = lineCache || cmd_line_list(gid, aid);
 		if (!ll || ll.code != 0 || !ll.lines || length(ll.lines) == 0)
 			return { ok: false, msg: (ll && ll.message) || 'No available acceleration lines for selected region' };
+		lineCache = ll;
 		let matchedLine = null;
 		if (lid > 0) {
 			for (let ln in ll.lines) {
@@ -2432,8 +2980,8 @@ function cmd_start_acc(params) {
 		'jp': [mainNode], 'kr': [mainNode], 'sea': [mainNode], 'asia': [mainNode], 'us': [mainNode],
 		'eu': [mainNode], 'de': [mainNode], 'au': [mainNode], 'ru': [mainNode], 'br': [mainNode],
 		'tr': [mainNode], 'ua': [mainNode], 'ind': [mainNode], 'idn': [mainNode], 'ph': [mainNode],
-		'pk': [mainNode], 'kaz': [mainNode], 'mx': [mainNode], 'ARG': [mainNode], 'MY': [mainNode],
-		'VN': [mainNode], 'mc': [mainNode], 'sjjc': [mainNode], 'download': [mainNode]
+		'pk': [mainNode], 'kaz': [mainNode], 'mx': [mainNode], 'arg': [mainNode], 'my': [mainNode],
+		'vn': [mainNode], 'mc': [mainNode], 'sjjc': [mainNode], 'download': [mainNode]
 	};
 	geoMap[areaTag] = [mainNode];
 
@@ -2527,10 +3075,12 @@ function cmd_start_acc(params) {
 
 		// Only stop stock acc-gw if it is actually running (avoid unnecessary watchdog restart/sleep)
 		system(['sh', '-c', '. /usr/lib/leigod/common.sh; leigod_is_running && leigod_graceful_kill_core || true']);
-		let rvp = fs.popen(sprintf(
-			'/usr/lib/leigod/oss.sh start "%s" "%s" "%s" "%d" "%s" "%s" "%s" "%s" "%s" 2>&1',
-			cfgMode, tunEng, ip, port, u, p, macCsv, ipCsv, spareCsv
-		), 'r');
+		let ossArgs = ['start', cfgMode, tunEng, ip, sprintf('%d', port), u, p, macCsv, ipCsv, spareCsv];
+		let quotedArgs = [];
+		for (let a in ossArgs) push(quotedArgs, sh_quote(a));
+		let rvp = fs.popen(sprintf('sh -c %s sh %s 2>&1',
+			sh_quote('exec /usr/lib/leigod/oss.sh "$@"'),
+			join(' ', quotedArgs)), 'r');
 		let rvOut = rvp ? trim(rvp.read('all') || '') : '';
 		let rvRc = rvp ? rvp.close() : 1;
 		if (rvRc != 0) {
@@ -2641,8 +3191,8 @@ function cmd_start_acc(params) {
 	system(['/etc/init.d/leigod', 'start']);
 
 	let ok = false;
-	for (let w = 0; w < 25; w++) {
-		sleep(300);
+	for (let w = 0; w < 6; w++) {
+		sleep(1000);
 		let wp = fs.popen('. /usr/lib/leigod/common.sh; leigod_get_worker_pids', 'r');
 		let wout = wp ? trim(wp.read('all') || '') : '';
 		if (wp) wp.close();
@@ -2653,14 +3203,24 @@ function cmd_start_acc(params) {
 	}
 
 	for (let dev in accDevices) {
-		system(['sh', '-c', sprintf('. /usr/lib/leigod/common.sh; leigod_flush_nss_conntrack "%s"', dev.device_ip)]);
+		if (!dev || !is_ipv4(dev.device_ip)) continue;
+		system(['sh', '-c', '. /usr/lib/leigod/common.sh; leigod_flush_nss_conntrack "$1"', 'sh', dev.device_ip]);
 	}
 
+	let daemonUp = false;
+	let dpg = fs.popen('. /usr/lib/leigod/common.sh; leigod_is_running && echo up', 'r');
+	daemonUp = dpg ? (trim(dpg.read('all') || '') == 'up') : false;
+	if (dpg) dpg.close();
+
 	return {
-		code: ok ? 0 : 1,
+		// A running daemon with a not-yet-spawned worker is "pending", not a failure.
+		code: (ok || daemonUp) ? 0 : 1,
+		pending: !ok,
 		message: ok
 			? sprintf('Acceleration started: %s (%s / %s)', pcState.game_title, pcState.area_title || '-', pcState.line_title)
-			: 'acc-gw worker did not come up within timeout; inspect Logs',
+			: (daemonUp
+				? 'Acceleration requested; tunnel is still initializing (see Logs).'
+				: 'acc-gw did not start within timeout; inspect Logs'),
 		state: pcState
 	};
 }
@@ -2687,23 +3247,23 @@ function cmd_sync_active_devices() {
 	let sessionDirty = false;
 
 	for (let d in dp.devices) {
-		if (!d || !d.mac) continue;
+		if (!d || !is_mac(d.mac)) continue;
 		let r = resolve_mac_entry(d.mac, d.name, d.last_ip, tbl);
 		if (r.live_ip != '' && r.live_ip != d.last_ip) {
 			d.last_ip = r.live_ip;
 			sessionDirty = true;
 		}
-		if (r.live_ip != '' && !activeIps[r.live_ip]) {
+		if (r.live_ip != '' && is_ipv4(r.live_ip) && !activeIps[r.live_ip]) {
 			activeIps[r.live_ip] = true;
 			push(st.devices, { device_ip: r.live_ip, device_mac: r.mac });
 			push(added, r.live_ip);
-			// Hot-inject new IP into running ipset(s) and nftables target set + flush conntrack
-			system(['sh', '-c', sprintf(
-				'for s in $(ipset list -n 2>/dev/null | grep "^target_"); do ipset -exist add "$s" "%s" 2>/dev/null; done; ' +
-				'nft add element inet tproxy_table target_src_ips_ { %s } 2>/dev/null || true; ' +
-				'. /usr/lib/leigod/common.sh; leigod_flush_nss_conntrack "%s"',
-				r.live_ip, r.live_ip, r.live_ip
-			)]);
+			// Hot-inject new IP into running ipset(s) and nftables target set + flush conntrack.
+			// The address is passed as a positional parameter, never interpolated into shell code.
+			system(['sh', '-c',
+				'for s in $(ipset list -n 2>/dev/null | grep "^target_"); do ipset -exist add "$s" "$1" 2>/dev/null; done; ' +
+				'nft add element inet tproxy_table target_src_ips_ { "$1" } 2>/dev/null || true; ' +
+				'. /usr/lib/leigod/common.sh; leigod_flush_nss_conntrack "$1"',
+				'sh', r.live_ip]);
 		}
 	}
 
@@ -2782,6 +3342,10 @@ if (cmd == 'qr_create') {
 	out = cmd_account_status();
 } else if (cmd == 'ping_accounts') {
 	out = cmd_ping_accounts(read_stdin_json());
+} else if (cmd == 'speed_stats') {
+	out = cmd_speed_stats(read_stdin_json());
+} else if (cmd == 'recent_games') {
+	out = cmd_recent_games();
 } else if (cmd == 'switch_account') {
 	out = cmd_switch_account(read_stdin_json());
 } else if (cmd == 'delete_account') {
@@ -2794,7 +3358,7 @@ if (cmd == 'qr_create') {
 	out = cmd_sync_games();
 } else if (cmd == 'search_games') {
 	let p = read_stdin_json();
-	out = cmd_search_games(ARGV[1] ?? p.query ?? '', ARGV[2] ?? p.limit ?? 25);
+	out = cmd_search_games(ARGV[1] ?? p.query ?? '', ARGV[2] ?? p.limit ?? 25, ARGV[3] ?? p.ids ?? null);
 } else if (cmd == 'line_list') {
 	let p = read_stdin_json();
 	out = cmd_line_list(ARGV[1] ?? p.game_id, ARGV[2] ?? p.area_id);
@@ -2823,6 +3387,8 @@ if (cmd == 'qr_create') {
 	out = cmd_activate_device_preset(read_stdin_json());
 } else if (cmd == 'tunnel_info') {
 	out = cmd_tunnel_info();
+} else if (cmd == 'game_check') {
+	out = detect_game_activity();
 } else if (cmd == 'start_acc') {
 	out = cmd_start_acc(read_stdin_json());
 } else if (cmd == 'stop_acc') {
@@ -2836,3 +3402,4 @@ if (cmd == 'qr_create') {
 }
 
 print(sprintf('%J\n', out));
+release_session_lock();

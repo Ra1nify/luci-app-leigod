@@ -22,7 +22,8 @@ var callSetConfig = rpc.declare({
 	params: [
 		'enabled', 'mode', 'fw_backend', 'tun_engine',
 		'oss_routing_mode', 'oss_tcp_fallback', 'oss_custom_allow', 'oss_custom_deny',
-		'auto_pause', 'idle_stop', 'idle_timeout', 'nss_flush', 'log_level'
+		'auto_pause', 'idle_stop', 'idle_timeout', 'start_guard', 'start_timeout',
+		'nss_flush', 'log_level', 'base_allow_mode', 'hosts_mode'
 	],
 	expect: {}
 });
@@ -73,10 +74,21 @@ return view.extend({
 				])
 			]),
 			E('div', { 'style': 'font-weight:600;margin-bottom:6px;' }, _('2. TCP Auto-Fallback & Proxy Coexistence Notes')),
-			E('ul', { 'style': 'margin:0;padding-left:18px;font-size:12.5px;line-height:1.6;' }, [
+			E('ul', { 'style': 'margin:0;padding-left:18px;font-size:12.5px;line-height:1.6;margin-bottom:12px;' }, [
 				E('li', {}, _('TCP Auto-Fallback only retries TCP connections rejected or dropped with 0 bytes returned (15-min cache). UDP battle packets are never rolled back to avoid session IP change and mid-match disconnects.')),
 				E('li', {}, _('In Smart mode, Fake-IP (198.18.0.0/15) on TCP 80/443 is resolved inside the 5438 tunnel via SNI, and UDP/443 QUIC passes through to lower Proxies.')),
 				E('li', {}, _('Limitation: Rare games that resolve domain names first and then send non-443 UDP to Fake-IP may still be affected by another Proxy\'s Fake-IP mode. If matchmaking drifts or disconnects, switch the other Proxy to Redir-Host, bypass the device MAC in that Proxy, or disable other Proxy accelerators.'))
+			]),
+			E('div', { 'style': 'font-weight:600;margin-bottom:6px;' }, _('3. Rule Scope & Wrapper Translation')),
+			E('ul', { 'style': 'margin:0;padding-left:18px;font-size:12.5px;line-height:1.6;margin-bottom:12px;' }, [
+				E('li', {}, _('The server LRS1 scope is the source of truth. The built-in allow list is off by default and only used as fallback when LRS1 is empty.')),
+				E('li', {}, _('cdnredirectdomains= entries are bypassed (CDN-static content served from edge). hosts= entries are ignored unless the hosts= test switch is enabled.')),
+				E('li', {}, _('Custom allow/deny domains take precedence in Smart mode. The non-game exclusion preset only adds deny entries.'))
+			]),
+			E('div', { 'style': 'font-weight:600;margin-bottom:6px;' }, _('4. Timer, Idle & Startup Guard')),
+			E('ul', { 'style': 'margin:0;padding-left:18px;font-size:12.5px;line-height:1.6;' }, [
+				E('li', {}, _('Auto-pause freezes quota on acceleration stop. Idle stop warns at the idle threshold and halts the tunnel at 3x the threshold if still no game traffic (in-game/lobby UDP presence keeps it alive). Startup guard stops acceleration and pauses the timer if the game produces no traffic within the startup timeout.')),
+				E('li', {}, _('NSS conntrack flush evicts hardware-offloaded flows when the ecm module is loaded so new connections enter the acceleration path immediately.'))
 			])
 		];
 	},
@@ -86,15 +98,35 @@ return view.extend({
 		var cfg = (data && data[0]) || {};
 		var st = (data && data[1]) || {};
 
-		var idleMins = Math.max(1, Math.round((Number(cfg.idle_timeout) || 300) / 60));
-		var idleVal = (idleMins <= 3) ? '180' : (idleMins <= 5 ? '300' : (idleMins <= 10 ? '600' : (idleMins <= 15 ? '900' : '1800')));
-		var idleTimeoutEl = icons.select([
-			{ value: '180', label: '3 ' + _('minutes') },
-			{ value: '300', label: '5 ' + _('minutes') },
-			{ value: '600', label: '10 ' + _('minutes') },
-			{ value: '900', label: '15 ' + _('minutes') },
-			{ value: '1800', label: '30 ' + _('minutes') }
-		], idleVal, null, { 'style': 'min-width:180px;' });
+		var idleTimeout = Number(cfg.idle_timeout) || 300;
+		if (idleTimeout < 15) idleTimeout = 15;
+		if (idleTimeout > 7200) idleTimeout = 7200;
+		var idleChoices = [15, 30, 60, 180, 300, 600, 900, 1800];
+		if (idleChoices.indexOf(idleTimeout) === -1) idleChoices.push(idleTimeout);
+		idleChoices.sort(function(a, b) { return a - b; });
+		var idleTimeoutEl = icons.select(idleChoices.map(function(v) {
+			return {
+				value: String(v),
+				label: (v % 60 === 0) ? ((v / 60) + ' ' + _('minutes')) : (v + ' ' + _('seconds'))
+			};
+		}), String(idleTimeout), null, { 'style': 'min-width:180px;' });
+
+		var startTimeout = Number(cfg.start_timeout) || 600;
+		if (startTimeout < 15) startTimeout = 15;
+		if (startTimeout > 7200) startTimeout = 7200;
+		var startChoices = [15, 30, 60, 180, 300, 600, 900, 1800];
+		if (startChoices.indexOf(startTimeout) === -1) startChoices.push(startTimeout);
+		startChoices.sort(function(a, b) { return a - b; });
+		var startTimeoutEl = icons.select(startChoices.map(function(v) {
+			return {
+				value: String(v),
+				label: (v % 60 === 0) ? ((v / 60) + ' ' + _('minutes')) : (v + ' ' + _('seconds'))
+			};
+		}), String(startTimeout), null, { 'style': 'min-width:180px;' });
+		var startGuardEl = icons.checkbox(!!cfg.start_guard, function() {
+			startTimeoutEl.disabled = !startGuardEl.checked;
+		});
+		startTimeoutEl.disabled = !startGuardEl.checked;
 
 		var enabledEl = icons.checkbox(cfg.enabled !== false);
 		var autoPauseEl = icons.checkbox(cfg.auto_pause !== false);
@@ -174,9 +206,43 @@ return view.extend({
 
 		var tcpFallbackEl = icons.checkbox(cfg.oss_tcp_fallback !== false);
 		if (!hasOssCore) tcpFallbackEl.disabled = true;
+
+		var baseAllowSel = icons.select([
+			{ value: 'off', label: _('Server rules only (Recommended)') },
+			{ value: 'fallback', label: _('Built-in only if server rules empty') },
+			{ value: 'always', label: _('Built-in + server rules') }
+		], cfg.base_allow_mode || 'off', null, { 'style': 'min-width:240px;' });
+		if (!hasOssCore) baseAllowSel.disabled = true;
+
+		var hostsSel = icons.select([
+			{ value: 'ignore', label: _('Ignore hosts= (Recommended)') },
+			{ value: 'bypass', label: _('hosts= → direct') },
+			{ value: 'block', label: _('hosts= → block locally') }
+		], cfg.hosts_mode || 'ignore', null, { 'style': 'min-width:240px;' });
+		if (!hasOssCore) hostsSel.disabled = true;
+
+		var excludePresetBtn = icons.btn('broom', _('Exclude Non-Game Apps'), 'cbi-button-neutral', function() {
+			var preset = [
+				'*.twitch.tv', 'www.twitch.tv', '*.jtvnw.net', '*.ttvnw.net',
+				'usher.ttvnw.net', 'irc-ws.chat.twitch.tv',
+				'*.hoyoverse.com',
+				'images.steamusercontent.com', 'steamuserimages-a.akamaihd.net',
+				'cdn.*.steamstatic.com', 'shared.steamstatic.com'
+			];
+			var cur = (customDenyEl.value || '').split(',').map(function(s) { return s.trim(); }).filter(Boolean);
+			preset.forEach(function(d) {
+				if (cur.indexOf(d) === -1) cur.push(d);
+			});
+			customDenyEl.value = cur.join(', ');
+			ui.addNotification(null, E('p', {}, _('Preset written to Custom Bypass Domains. Save to apply (deny only).')), 'info');
+		}, true);
+		if (!hasOssCore) excludePresetBtn.disabled = true;
 		updateRoutingState();
 
 		var routingTipsBtn = icons.tipBtn(_('Tips'), _('Routing & Coexistence Spec'), function() {
+			return self._buildRoutingTipsBody();
+		});
+		var timerTipsBtn = icons.tipBtn(_('Tips'), _('Routing & Coexistence Spec'), function() {
 			return self._buildRoutingTipsBody();
 		});
 
@@ -205,8 +271,12 @@ return view.extend({
 				!!autoPauseEl.checked,
 				!!idleStopEl.checked,
 				parseInt(idleTimeoutEl.value, 10) || 300,
+				!!startGuardEl.checked,
+				parseInt(startTimeoutEl.value, 10) || 600,
 				!!nssEl.checked,
-				logLevelEl.value
+				logLevelEl.value,
+				(!baseAllowSel.disabled && baseAllowSel.value) ? baseAllowSel.value : null,
+				(!hostsSel.disabled && hostsSel.value) ? hostsSel.value : null
 			).then(function(res) {
 				ui.hideModal();
 				if (res && res.code === 0) {
@@ -239,29 +309,22 @@ return view.extend({
 
 		return icons.page('sliders', _('Settings'), null, [
 			icons.card(_('Routing & Fallback'), _('OSS Core scope; effective on next start.'), [
-				icons.formRow(_('OSS Routing Mode'), routingSel, routingTipEl),
-				icons.formRow(_('TCP Auto-Fallback'), [
-					tcpFallbackEl,
-					E('span', { 'class': 'lg-help' }, _('Replay 0-byte dropped TCP direct / via Proxy (15m TTL).'))
-				]),
-				icons.formRow(_('Custom Allow Domains'), [
-					customAllowEl,
-					E('span', { 'class': 'lg-help' }, _('Override to accelerate in Smart mode.'))
-				]),
-				icons.formRow(_('Custom Bypass Domains'), [
-					customDenyEl,
-					E('span', { 'class': 'lg-help' }, _('Override to bypass in Smart mode.'))
-				])
+				icons.formRow(_('OSS Routing Mode'), routingSel),
+				icons.formRow(_('Built-in Allow List'), baseAllowSel),
+				icons.formRow(_('hosts= Handling'), hostsSel),
+				icons.formRow(_('TCP Auto-Fallback'), tcpFallbackEl),
+				icons.formRow(_('Custom Allow Domains'), customAllowEl),
+				icons.formRow(_('Custom Bypass Domains'), [customDenyEl, excludePresetBtn])
 			], routingTipsBtn),
 			icons.card(_('Timer & Idle Guard'), null, [
-				icons.formRow(_('Auto-Pause Timer on Stop'), [autoPauseEl, E('span', { 'class': 'lg-help' }, _('Pause quota on acceleration stop.'))]),
-				icons.formRow(_('Auto-Stop on Idle Tunnel'), [idleStopEl, E('span', { 'class': 'lg-help' }, _('Halt tunnel and pause timer after idle threshold.'))]),
-				icons.formRow(_('Idle Timeout'), idleTimeoutEl)
-			]),
+				icons.formRow(_('Auto-Pause Timer on Stop'), autoPauseEl),
+				icons.formRow(_('Auto-Stop on Idle Tunnel'), [idleStopEl, idleTimeoutEl]),
+				icons.formRow(_('Startup Guard'), [startGuardEl, startTimeoutEl])
+			], timerTipsBtn),
 			icons.card(_('System & Maintenance'), null, [
 				icons.formRow(_('OSS TUN Frontend Engine'), [tunSel, E('span', { 'class': 'lg-help' }, tunHint)]),
-				icons.formRow(_('Enable on Boot'), [enabledEl, E('span', { 'class': 'lg-help' }, _('Launch daemon at boot.'))]),
-				icons.formRow(_('Qualcomm NSS Conntrack Flush'), [nssEl, E('span', { 'class': 'lg-help' }, _('Flush NSS flows when ecm is loaded.'))]),
+				icons.formRow(_('Enable on Boot'), enabledEl),
+				icons.formRow(_('Qualcomm NSS Conntrack Flush'), nssEl),
 				icons.formRow(_('Log Level'), logLevelEl),
 				E('div', { 'class': 'lg-actions-footer', 'style': 'justify-content:space-between;' }, [cleanBtn, saveBtn])
 			])

@@ -1,6 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
 # First-boot initialization for firmware images built via OpenWrt Buildroot.
+# shellcheck disable=SC1091  # target path only exists on the router
 
 ln -sf /tmp/leigod_qr.jpg /www/luci-static/resources/leigod/qr.jpg 2>/dev/null || true
 

@@ -1,6 +1,7 @@
 #!/bin/sh /etc/rc.common
 # SPDX-License-Identifier: Apache-2.0
 # Sole OpenWrt init script for luci-app-leigod.
+# shellcheck disable=SC2034  # START/STOP/EXTRA_* are consumed by /etc/rc.common
 # Boot chain: /etc/init.d/leigod (START=99) -> /usr/lib/leigod/watchdog.sh.
 # Official procd /etc/init.d/acc is intentionally kept disabled.
 
@@ -28,7 +29,7 @@ _stop_watchdog() {
 }
 
 start() {
-	local enabled mode backend ctrl_mode nohup_cmd=""
+	local enabled mode backend nohup_cmd=""
 	enabled=$(uci -q get leigod.base.enabled 2>/dev/null)
 	[ "$enabled" = "0" ] && return 0
 
@@ -93,7 +94,7 @@ reload_fw() {
 	fi
 
 	if [ "$rules_missing" -eq 1 ]; then
-		leigod_log info "Firewall rules cleared by fw4 reload; restarting daemon to restore rules"
+		leigod_log info "Firewall rules cleared by fw4 reload; stopping daemon so watchdog can restore rules"
 		leigod_graceful_kill_core
 	fi
 }

@@ -101,7 +101,7 @@ do_get_status() {
 	fi
 	workers_cnt=$(leigod_get_worker_pids | wc -l)
 	enabled=$(uci -q get leigod.base.enabled 2>/dev/null)
-	[ "$enabled" = "0" ] && enabled="false" || enabled="true"
+	if [ "$enabled" = "0" ]; then enabled="false"; else enabled="true"; fi
 
 	if [ "$control_mode" = "emulate" ] && [ "$core_engine" = "oss" ]; then
 		[ "$oss_running" = "true" ] && running="true" && run_mode="$cfg_mode"
@@ -123,7 +123,12 @@ do_get_status() {
 }
 
 do_start() {
-	if ! leigod_is_installed; then
+	local use_oss=0
+	if [ "$(leigod_get_control_mode)" = "emulate" ] && [ "$(leigod_get_core_engine)" = "oss" ]; then
+		use_oss=1
+	fi
+
+	if [ "$use_oss" -eq 0 ] && ! leigod_is_installed; then
 		printf '{"code":1,"message":"Core binary is not installed"}\n'
 		return
 	fi
@@ -131,11 +136,13 @@ do_start() {
 	local mode backend missing
 	mode=$(leigod_get_configured_mode)
 	backend=$(leigod_get_configured_backend "$mode")
-	missing=$(leigod_check_mode_ready "$mode" "$backend")
-	if [ -n "$missing" ]; then
-		printf '{"code":1,"message":"Missing required capabilities for %s (%s): %s"}\n' \
-			"$mode" "$backend" "$(leigod_json_escape "$missing")"
-		return
+	if [ "$use_oss" -eq 0 ]; then
+		missing=$(leigod_check_mode_ready "$mode" "$backend")
+		if [ -n "$missing" ]; then
+			printf '{"code":1,"message":"Missing required capabilities for %s (%s): %s"}\n' \
+				"$mode" "$backend" "$(leigod_json_escape "$missing")"
+			return
+		fi
 	fi
 
 	uci set leigod.base.enabled='1' 2>/dev/null || true
@@ -143,14 +150,29 @@ do_start() {
 	/etc/init.d/leigod enable >/dev/null 2>&1 || true
 	/etc/init.d/leigod start >/dev/null 2>&1
 
-	local waited=0
+	local waited=0 ready="false"
+	if [ "$use_oss" -eq 1 ]; then
+		# OSS mode is supervised by watchdog.sh; there is no stock acc-gw daemon.
+		while [ "$waited" -lt 12 ]; do
+			leigod_is_watchdog_running && { ready="true"; break; }
+			sleep 1
+			waited=$((waited + 1))
+		done
+		if [ "$ready" = "true" ]; then
+			printf '{"code":0,"message":"Service started (OSS watchdog)"}\n'
+		else
+			printf '{"code":1,"message":"OSS watchdog did not become ready within timeout; inspect logs"}\n'
+		fi
+		return
+	fi
+
 	while [ "$waited" -lt 12 ]; do
-		leigod_is_running && break
+		leigod_is_running && { ready="true"; break; }
 		sleep 1
 		waited=$((waited + 1))
 	done
 
-	if leigod_is_running; then
+	if [ "$ready" = "true" ]; then
 		printf '{"code":0,"message":"Service started"}\n'
 	else
 		printf '{"code":1,"message":"Daemon did not become ready within timeout; inspect logs"}\n'
@@ -158,9 +180,13 @@ do_start() {
 }
 
 do_stop() {
+	local oss_status=""
 	/etc/init.d/leigod stop >/dev/null 2>&1 || true
 	sleep 1
-	if leigod_is_running; then
+	if [ -x "${LEIGOD_LIB_DIR}/oss.sh" ]; then
+		oss_status=$("${LEIGOD_LIB_DIR}/oss.sh" status 2>/dev/null)
+	fi
+	if leigod_is_running || [ "$oss_status" = "running" ]; then
 		printf '{"code":1,"message":"Failed to stop core daemon"}\n'
 	else
 		printf '{"code":0,"message":"Service stopped and rules cleaned"}\n'
@@ -175,9 +201,10 @@ do_restart() {
 
 do_get_config() {
 	local enabled mode backend control_mode tun_engine auto_pause idle_stop idle_timeout nss_flush log_level
-	local oss_routing_mode oss_tcp_fallback oss_custom_allow oss_custom_deny
+	local oss_routing_mode oss_tcp_fallback oss_custom_allow oss_custom_deny start_guard start_timeout
+	local base_allow_mode hosts_mode
 	enabled=$(uci -q get leigod.base.enabled 2>/dev/null)
-	[ "$enabled" = "0" ] && enabled="false" || enabled="true"
+	if [ "$enabled" = "0" ]; then enabled="false"; else enabled="true"; fi
 	mode=$(leigod_get_configured_mode)
 	backend=$(leigod_get_configured_backend "$mode")
 	control_mode=$(leigod_get_control_mode)
@@ -188,32 +215,60 @@ do_get_config() {
 		*) oss_routing_mode="smart" ;;
 	esac
 	oss_tcp_fallback=$(uci -q get leigod.base.oss_tcp_fallback 2>/dev/null)
-	[ "$oss_tcp_fallback" = "0" ] || [ "$oss_tcp_fallback" = "false" ] && oss_tcp_fallback="false" || oss_tcp_fallback="true"
+	if [ "$oss_tcp_fallback" = "0" ] || [ "$oss_tcp_fallback" = "false" ]; then
+		oss_tcp_fallback="false"
+	else
+		oss_tcp_fallback="true"
+	fi
+	base_allow_mode=$(uci -q get leigod.base.base_allow_mode 2>/dev/null)
+	case "$base_allow_mode" in
+		off|fallback|always) ;;
+		*) base_allow_mode="off" ;;
+	esac
+	hosts_mode=$(uci -q get leigod.base.hosts_mode 2>/dev/null)
+	case "$hosts_mode" in
+		ignore|bypass|block) ;;
+		*) hosts_mode="ignore" ;;
+	esac
 	oss_custom_allow=$(uci -q get leigod.base.oss_custom_allow 2>/dev/null || echo "")
 	oss_custom_deny=$(uci -q get leigod.base.oss_custom_deny 2>/dev/null || echo "")
 	auto_pause=$(uci -q get leigod.base.auto_pause 2>/dev/null)
-	[ "$auto_pause" = "false" ] || [ "$auto_pause" = "0" ] && auto_pause="false" || auto_pause="true"
+	if [ "$auto_pause" = "false" ] || [ "$auto_pause" = "0" ]; then
+		auto_pause="false"
+	else
+		auto_pause="true"
+	fi
 	idle_stop=$(uci -q get leigod.base.idle_stop 2>/dev/null)
-	[ "$idle_stop" = "1" ] && idle_stop="true" || idle_stop="false"
+	if [ "$idle_stop" = "1" ]; then idle_stop="true"; else idle_stop="false"; fi
 	idle_timeout=$(uci -q get leigod.base.idle_timeout 2>/dev/null)
 	case "$idle_timeout" in
 		""|*[!0-9]*) idle_timeout=300 ;;
 	esac
-	[ "$idle_timeout" -lt 60 ] && idle_timeout=60
+	[ "$idle_timeout" -lt 15 ] && idle_timeout=15
+	start_guard=$(uci -q get leigod.base.start_guard 2>/dev/null)
+	[ "$start_guard" = "1" ] && start_guard="true" || start_guard="false"
+	start_timeout=$(uci -q get leigod.base.start_timeout 2>/dev/null)
+	case "$start_timeout" in
+		""|*[!0-9]*) start_timeout=600 ;;
+	esac
+	[ "$start_timeout" -lt 15 ] && start_timeout=15
+	[ "$start_timeout" -gt 7200 ] && start_timeout=7200
 	nss_flush=$(uci -q get leigod.base.nss_flush 2>/dev/null)
-	[ "$nss_flush" = "0" ] && nss_flush="false" || nss_flush="true"
+	if [ "$nss_flush" = "0" ]; then nss_flush="false"; else nss_flush="true"; fi
 	log_level=$(uci -q get leigod.base.log_level 2>/dev/null)
 	[ -n "$log_level" ] || log_level="info"
 
-	printf '{"enabled":%s,"mode":"%s","fw_backend":"%s","control_mode":"%s","tun_engine":"%s","oss_routing_mode":"%s","oss_tcp_fallback":%s,"oss_custom_allow":"%s","oss_custom_deny":"%s","auto_pause":%s,"idle_stop":%s,"idle_timeout":%d,"nss_flush":%s,"log_level":"%s"}\n' \
+	printf '{"enabled":%s,"mode":"%s","fw_backend":"%s","control_mode":"%s","tun_engine":"%s","oss_routing_mode":"%s","base_allow_mode":"%s","hosts_mode":"%s","oss_tcp_fallback":%s,"oss_custom_allow":"%s","oss_custom_deny":"%s","auto_pause":%s,"idle_stop":%s,"idle_timeout":%d,"start_guard":%s,"start_timeout":%d,"nss_flush":%s,"log_level":"%s"}\n' \
 		"$enabled" "$mode" "$backend" "$control_mode" "$tun_engine" \
-		"$oss_routing_mode" "$oss_tcp_fallback" "$(leigod_json_escape "$oss_custom_allow")" "$(leigod_json_escape "$oss_custom_deny")" \
-		"$auto_pause" "$idle_stop" "$idle_timeout" "$nss_flush" "$(leigod_json_escape "$log_level")"
+		"$oss_routing_mode" "$base_allow_mode" "$hosts_mode" "$oss_tcp_fallback" "$(leigod_json_escape "$oss_custom_allow")" "$(leigod_json_escape "$oss_custom_deny")" \
+		"$auto_pause" "$idle_stop" "$idle_timeout" "$start_guard" "$start_timeout" "$nss_flush" "$(leigod_json_escape "$log_level")"
 }
 
 do_set_config() {
 	local input enabled mode backend tun_engine auto_pause idle_stop idle_timeout nss_flush log_level
 	local oss_routing_mode oss_tcp_fallback oss_custom_allow oss_custom_deny has_custom_allow=0 has_custom_deny=0
+	local start_guard start_timeout
+	local base_allow_mode hosts_mode
 	local cur_mode cur_backend cur_enabled mode_changed=0 enabled_changed=0
 	input=$(cat)
 	enabled=$(printf '%s' "$input" | jsonfilter -e '@.enabled' 2>/dev/null)
@@ -221,6 +276,8 @@ do_set_config() {
 	backend=$(printf '%s' "$input" | jsonfilter -e '@.fw_backend' 2>/dev/null)
 	tun_engine=$(printf '%s' "$input" | jsonfilter -e '@.tun_engine' 2>/dev/null)
 	oss_routing_mode=$(printf '%s' "$input" | jsonfilter -e '@.oss_routing_mode' 2>/dev/null)
+	base_allow_mode=$(printf '%s' "$input" | jsonfilter -e '@.base_allow_mode' 2>/dev/null)
+	hosts_mode=$(printf '%s' "$input" | jsonfilter -e '@.hosts_mode' 2>/dev/null)
 	oss_tcp_fallback=$(printf '%s' "$input" | jsonfilter -e '@.oss_tcp_fallback' 2>/dev/null)
 	if printf '%s' "$input" | grep -q '"oss_custom_allow"'; then
 		has_custom_allow=1
@@ -233,13 +290,15 @@ do_set_config() {
 	auto_pause=$(printf '%s' "$input" | jsonfilter -e '@.auto_pause' 2>/dev/null)
 	idle_stop=$(printf '%s' "$input" | jsonfilter -e '@.idle_stop' 2>/dev/null)
 	idle_timeout=$(printf '%s' "$input" | jsonfilter -e '@.idle_timeout' 2>/dev/null)
+	start_guard=$(printf '%s' "$input" | jsonfilter -e '@.start_guard' 2>/dev/null)
+	start_timeout=$(printf '%s' "$input" | jsonfilter -e '@.start_timeout' 2>/dev/null)
 	nss_flush=$(printf '%s' "$input" | jsonfilter -e '@.nss_flush' 2>/dev/null)
 	log_level=$(printf '%s' "$input" | jsonfilter -e '@.log_level' 2>/dev/null)
 
 	cur_mode=$(leigod_get_configured_mode)
 	cur_backend=$(leigod_get_configured_backend "$cur_mode")
 	cur_enabled=$(uci -q get leigod.base.enabled 2>/dev/null)
-	[ "$cur_enabled" = "0" ] && cur_enabled="0" || cur_enabled="1"
+	if [ "$cur_enabled" = "0" ]; then cur_enabled="0"; else cur_enabled="1"; fi
 
 	if [ -n "$mode" ] || [ -n "$backend" ]; then
 		[ -n "$mode" ] || mode="$cur_mode"
@@ -276,7 +335,7 @@ do_set_config() {
 
 	if [ -n "$enabled" ]; then
 		local new_en="1"
-		[ "$enabled" = "false" ] || [ "$enabled" = "0" ] && new_en="0"
+		if [ "$enabled" = "false" ] || [ "$enabled" = "0" ]; then new_en="0"; fi
 		[ "$new_en" != "$cur_enabled" ] && enabled_changed=1
 		uci set leigod.base.enabled="$new_en"
 		cur_enabled="$new_en"
@@ -287,8 +346,18 @@ do_set_config() {
 	case "$oss_routing_mode" in
 		smart|geoip|global) uci set leigod.base.oss_routing_mode="$oss_routing_mode" ;;
 	esac
+	case "$base_allow_mode" in
+		off|fallback|always) uci set leigod.base.base_allow_mode="$base_allow_mode" ;;
+	esac
+	case "$hosts_mode" in
+		ignore|bypass|block) uci set leigod.base.hosts_mode="$hosts_mode" ;;
+	esac
 	if [ -n "$oss_tcp_fallback" ]; then
-		[ "$oss_tcp_fallback" = "false" ] || [ "$oss_tcp_fallback" = "0" ] && uci set leigod.base.oss_tcp_fallback='0' || uci set leigod.base.oss_tcp_fallback='1'
+		if [ "$oss_tcp_fallback" = "false" ] || [ "$oss_tcp_fallback" = "0" ]; then
+			uci set leigod.base.oss_tcp_fallback='0'
+		else
+			uci set leigod.base.oss_tcp_fallback='1'
+		fi
 	fi
 	if [ "$has_custom_allow" -eq 1 ]; then
 		uci set leigod.base.oss_custom_allow="$oss_custom_allow"
@@ -297,23 +366,52 @@ do_set_config() {
 		uci set leigod.base.oss_custom_deny="$oss_custom_deny"
 	fi
 	if [ -n "$auto_pause" ]; then
-		[ "$auto_pause" = "false" ] || [ "$auto_pause" = "0" ] && uci set leigod.base.auto_pause='0' || uci set leigod.base.auto_pause='1'
+		if [ "$auto_pause" = "false" ] || [ "$auto_pause" = "0" ]; then
+			uci set leigod.base.auto_pause='0'
+		else
+			uci set leigod.base.auto_pause='1'
+		fi
 	fi
 	if [ -n "$idle_stop" ]; then
-		[ "$idle_stop" = "true" ] || [ "$idle_stop" = "1" ] && uci set leigod.base.idle_stop='1' || uci set leigod.base.idle_stop='0'
+		if [ "$idle_stop" = "true" ] || [ "$idle_stop" = "1" ]; then
+			uci set leigod.base.idle_stop='1'
+		else
+			uci set leigod.base.idle_stop='0'
+		fi
 	fi
 	if [ -n "$idle_timeout" ]; then
 		case "$idle_timeout" in
 			*[!0-9]*) ;;
 			*)
-				[ "$idle_timeout" -lt 60 ] && idle_timeout=60
+				[ "$idle_timeout" -lt 15 ] && idle_timeout=15
 				[ "$idle_timeout" -gt 7200 ] && idle_timeout=7200
 				uci set leigod.base.idle_timeout="$idle_timeout"
 				;;
 		esac
 	fi
+	if [ -n "$start_guard" ]; then
+		if [ "$start_guard" = "true" ] || [ "$start_guard" = "1" ]; then
+			uci set leigod.base.start_guard='1'
+		else
+			uci set leigod.base.start_guard='0'
+		fi
+	fi
+	if [ -n "$start_timeout" ]; then
+		case "$start_timeout" in
+			*[!0-9]*) ;;
+			*)
+				[ "$start_timeout" -lt 15 ] && start_timeout=15
+				[ "$start_timeout" -gt 7200 ] && start_timeout=7200
+				uci set leigod.base.start_timeout="$start_timeout"
+				;;
+		esac
+	fi
 	if [ -n "$nss_flush" ]; then
-		[ "$nss_flush" = "false" ] || [ "$nss_flush" = "0" ] && uci set leigod.base.nss_flush='0' || uci set leigod.base.nss_flush='1'
+		if [ "$nss_flush" = "false" ] || [ "$nss_flush" = "0" ]; then
+			uci set leigod.base.nss_flush='0'
+		else
+			uci set leigod.base.nss_flush='1'
+		fi
 	fi
 	case "$log_level" in
 		none|debug|info|warn|err) uci set leigod.base.log_level="$log_level" ;;
@@ -441,7 +539,7 @@ _call_ucode_client() {
 
 case "$1" in
 	list)
-		printf '{"get_status":{},"start":{},"stop":{},"restart":{},"get_config":{},"set_config":{"enabled":true,"mode":"","fw_backend":"","tun_engine":"","oss_routing_mode":"","oss_tcp_fallback":true,"oss_custom_allow":"","oss_custom_deny":"","auto_pause":true,"idle_stop":false,"idle_timeout":300,"nss_flush":true,"log_level":""},"get_deps":{},"install_dep":{"pkg":""},"clean_residual":{},"get_logs":{"lines":100,"source":""},"qr_create":{},"qr_poll":{"qrcode_code":""},"login_password":{"country_code":"","mobile_num":"","password_md5":""},"sms_send":{"country_code":"","mobile_num":"","state":4,"rand_str":"","behavior_ticket":""},"login_sms":{"country_code":"","mobile_num":"","smscode":"","smscode_key":"","state":4},"account_status":{},"ping_accounts":{"nn_id":""},"switch_account":{"nn_id":""},"delete_account":{"nn_id":""},"pause_time":{},"resume_time":{},"sync_games":{},"search_games":{"query":"","limit":25},"line_list":{"game_id":0,"area_id":0},"ping_lines":{"ips":[]},"lan_devices":{},"set_control_mode":{"control_mode":"","auto_pause":true},"set_core_engine":{"core_engine":"","tun_engine":"","auto_pause":true},"get_presets":{},"save_game_preset":{"id":"","name":"","game_id":0,"game_name":"","area_id":0,"region":"","line_id":0,"line_type":0,"line":"","activate":true},"delete_game_preset":{"id":""},"activate_game_preset":{"id":""},"save_device_preset":{"id":"","name":"","devices":[],"activate":true},"delete_device_preset":{"id":""},"activate_device_preset":{"id":""},"tunnel_info":{},"start_acc":{"game_preset_id":"","device_preset_id":"","game_id":0,"game_title":"","area_id":0,"area_title":"","line_id":0,"line_type":0,"line_title":"","auto_pause":true},"stop_acc":{"auto_pause":true}}\n'
+		printf '{"get_status":{},"start":{},"stop":{},"restart":{},"get_config":{},"set_config":{"enabled":true,"mode":"","fw_backend":"","tun_engine":"","oss_routing_mode":"","base_allow_mode":"off","hosts_mode":"ignore","oss_tcp_fallback":true,"oss_custom_allow":"","oss_custom_deny":"","auto_pause":true,"idle_stop":false,"idle_timeout":300,"start_guard":false,"start_timeout":600,"nss_flush":true,"log_level":""},"get_deps":{},"install_dep":{"pkg":""},"clean_residual":{},"get_logs":{"lines":100,"source":""},"qr_create":{},"qr_poll":{"qrcode_code":""},"login_password":{"country_code":"","mobile_num":"","password_md5":""},"sms_send":{"country_code":"","mobile_num":"","state":4,"rand_str":"","behavior_ticket":""},"login_sms":{"country_code":"","mobile_num":"","smscode":"","smscode_key":"","state":4},"account_status":{},"ping_accounts":{"nn_id":""},"switch_account":{"nn_id":""},"delete_account":{"nn_id":""},"pause_time":{},"resume_time":{},"sync_games":{},"search_games":{"query":"","limit":25,"ids":[]},"recent_games":{},"line_list":{"game_id":0,"area_id":0},"ping_lines":{"ips":[]},"lan_devices":{},"set_control_mode":{"control_mode":"","auto_pause":true},"set_core_engine":{"core_engine":"","tun_engine":"","auto_pause":true},"get_presets":{},"save_game_preset":{"id":"","name":"","game_id":0,"game_name":"","area_id":0,"region":"","line_id":0,"line_type":0,"line":"","activate":true},"delete_game_preset":{"id":""},"activate_game_preset":{"id":""},"save_device_preset":{"id":"","name":"","devices":[],"activate":true},"delete_device_preset":{"id":""},"activate_device_preset":{"id":""},"tunnel_info":{},"game_check":{},"speed_stats":{"game_ids":[]},"start_acc":{"game_preset_id":"","device_preset_id":"","game_id":0,"game_title":"","area_id":0,"area_title":"","line_id":0,"line_type":0,"line_title":"","auto_pause":true},"stop_acc":{"auto_pause":true}}\n'
 		;;
 	call)
 		case "$2" in
@@ -481,6 +579,9 @@ case "$1" in
 			delete_device_preset) _call_ucode_client delete_device_preset ;;
 			activate_device_preset) _call_ucode_client activate_device_preset ;;
 			tunnel_info)          _call_ucode_client tunnel_info ;;
+			game_check)           _call_ucode_client game_check ;;
+			speed_stats)          _call_ucode_client speed_stats ;;
+			recent_games)         _call_ucode_client recent_games ;;
 			start_acc)            _call_ucode_client start_acc ;;
 			stop_acc)             _call_ucode_client stop_acc ;;
 			*)

@@ -24,6 +24,12 @@ msgstr "1. Routing Mode Effect"
 msgid "2. TCP Auto-Fallback & Proxy Coexistence Notes"
 msgstr "2. TCP Auto-Fallback & Proxy Coexistence Notes"
 
+msgid "3. Rule Scope & Wrapper Translation"
+msgstr "3. Rule Scope & Wrapper Translation"
+
+msgid "4. Timer, Idle & Startup Guard"
+msgstr "4. Timer, Idle & Startup Guard"
+
 msgid "5438 bridge for TUN."
 msgstr "5438 bridge for TUN."
 
@@ -60,8 +66,17 @@ msgstr "Accelerated Devices"
 msgid "Accelerated Targets"
 msgstr "Accelerated Targets"
 
+msgid "Accelerated: connection established, no traffic yet"
+msgstr "Accelerated: connection established, no traffic yet"
+
+msgid "Accelerated: game traffic is flowing"
+msgstr "Accelerated: game traffic is flowing"
+
 msgid "Accelerating"
 msgstr "Accelerating"
+
+msgid "Acceleration Check"
+msgstr "Acceleration Check"
 
 msgid "Acceleration Mode"
 msgstr "Acceleration Mode"
@@ -71,6 +86,9 @@ msgstr "Acceleration Mode Comparison"
 
 msgid "Acceleration State"
 msgstr "Acceleration State"
+
+msgid "Acceleration is not active"
+msgstr "Acceleration is not active"
 
 msgid "Acceleration mode applied"
 msgstr "Acceleration mode applied"
@@ -126,6 +144,12 @@ msgstr "Add Account"
 msgid "Add Offline MAC"
 msgstr "Add Offline MAC"
 
+msgid "Address sets for iptables-nft TPROXY and TUN"
+msgstr "Address sets for iptables-nft TPROXY and TUN"
+
+msgid "All ready"
+msgstr "All ready"
+
 msgid "App Binding"
 msgstr "App Binding"
 
@@ -153,6 +177,12 @@ msgstr "Auto-Pause Timer on Stop"
 msgid "Auto-Stop on Idle Tunnel"
 msgstr "Auto-Stop on Idle Tunnel"
 
+msgid "Auto-pause freezes quota on acceleration stop. Idle stop halts the tunnel after the idle threshold. Startup guard stops acceleration and pauses the timer if the game produces no traffic within the startup timeout."
+msgstr "Auto-pause freezes quota on acceleration stop. Idle stop halts the tunnel after the idle threshold. Startup guard stops acceleration and pauses the timer if the game produces no traffic within the startup timeout."
+
+msgid "Auto-pause freezes quota on acceleration stop. Idle stop warns at the idle threshold and halts the tunnel at 3x the threshold if still no game traffic (in-game/lobby UDP presence keeps it alive). Startup guard stops acceleration and pauses the timer if the game produces no traffic within the startup timeout."
+msgstr "Auto-pause freezes quota on acceleration stop. Idle stop warns at the idle threshold and halts the tunnel at 3x the threshold if still no game traffic (in-game/lobby UDP presence keeps it alive). Startup guard stops acceleration and pauses the timer if the game produces no traffic within the startup timeout."
+
 msgid "Available"
 msgstr "Available"
 
@@ -171,8 +201,17 @@ msgstr "Bound"
 msgid "Broad UDP/ICMP compatibility"
 msgstr "Broad UDP/ICMP compatibility"
 
+msgid "Built-in + server rules"
+msgstr "Built-in + server rules"
+
+msgid "Built-in Allow List"
+msgstr "Built-in Allow List"
+
 msgid "Built-in TPROXY."
 msgstr "Built-in TPROXY."
+
+msgid "Built-in only if server rules empty"
+msgstr "Built-in only if server rules empty"
 
 msgid "Bypass Cache"
 msgstr "Bypass Cache"
@@ -188,6 +227,12 @@ msgstr "Bypass game devices in proxy ACL."
 
 msgid "Bypasses China IP & 198.18.0.0/15 Fake-IP; routes all other overseas traffic via Leigod."
 msgstr "Bypasses China IP & 198.18.0.0/15 Fake-IP; routes all other overseas traffic via Leigod."
+
+msgid "Bytes"
+msgstr "Bytes"
+
+msgid "CDN download and API checks"
+msgstr "CDN download and API checks"
 
 msgid "CLI Deploy"
 msgstr "CLI Deploy"
@@ -237,6 +282,12 @@ msgstr "Close"
 msgid "Cloud lrs1 + TLS SNI/Host sniffing on 80/443; non-game web, UDP/443 QUIC, and CDN downloads bypass to direct / lower Proxy while raw game UDP & game TCP accelerate."
 msgstr "Cloud lrs1 + TLS SNI/Host sniffing on 80/443; non-game web, UDP/443 QUIC, and CDN downloads bypass to direct / lower Proxy while raw game UDP & game TCP accelerate."
 
+msgid "Collapse"
+msgstr "Collapse"
+
+msgid "Collecting tunnel evidence..."
+msgstr "Collecting tunnel evidence..."
+
 msgid "Component"
 msgstr "Component"
 
@@ -248,6 +299,9 @@ msgstr "Components"
 
 msgid "Configure in Settings"
 msgstr "Configure in Settings"
+
+msgid "Connections"
+msgstr "Connections"
 
 msgid "Cons"
 msgstr "Cons"
@@ -288,6 +342,9 @@ msgstr "Core Installer Log"
 msgid "Core Process"
 msgstr "Core Process"
 
+msgid "Core Status"
+msgstr "Core Status"
+
 msgid "Core engine updated"
 msgstr "Core engine updated"
 
@@ -302,6 +359,9 @@ msgstr "Custom Bypass Domains"
 
 msgid "Custom MAC Entry"
 msgstr "Custom MAC Entry"
+
+msgid "Custom allow/deny domains take precedence in Smart mode. The non-game exclusion preset only adds deny entries."
+msgstr "Custom allow/deny domains take precedence in Smart mode. The non-game exclusion preset only adds deny entries."
 
 msgid "Cutoff:"
 msgstr "Cutoff:"
@@ -339,6 +399,9 @@ msgstr "Dependencies"
 msgid "Dependencies & Core Management"
 msgstr "Dependencies & Core Management"
 
+msgid "Destination"
+msgstr "Destination"
+
 msgid "Details"
 msgstr "Details"
 
@@ -368,6 +431,9 @@ msgstr "Direct bypass table for domestic traffic in OSS Core"
 
 msgid "Discovery Port"
 msgstr "Discovery Port"
+
+msgid "Domain"
+msgstr "Domain"
 
 msgid "Done"
 msgstr "Done"
@@ -402,11 +468,20 @@ msgstr "Enable on Boot"
 msgid "Enables Smart lrs1 + SNI routing, built-in TPROXY, or TUN bridge; fixes cross-region routing drift."
 msgstr "Enables Smart lrs1 + SNI routing, built-in TPROXY, or TUN bridge; fixes cross-region routing drift."
 
+msgid "Exclude Non-Game Apps"
+msgstr "Exclude Non-Game Apps"
+
 msgid "Execute via ttyd or SSH."
 msgstr "Execute via ttyd or SSH."
 
 msgid "Executing..."
 msgstr "Executing..."
+
+msgid "Expand"
+msgstr "Expand"
+
+msgid "Experience:"
+msgstr "Experience:"
 
 msgid "Failed to activate preset"
 msgstr "Failed to activate preset"
@@ -474,6 +549,12 @@ msgstr "Force all non-LAN traffic via Leigod."
 msgid "Forces all non-LAN traffic via Leigod. May slow domestic sites or break filtered web domains."
 msgstr "Forces all non-LAN traffic via Leigod. May slow domestic sites or break filtered web domains."
 
+msgid "Free"
+msgstr "Free"
+
+msgid "Full iproute2 (ip tuntap / policy routing)"
+msgstr "Full iproute2 (ip tuntap / policy routing)"
+
 msgid "Game"
 msgstr "Game"
 
@@ -498,6 +579,9 @@ msgstr "Game preset deleted."
 msgid "Game preset saved and activated."
 msgstr "Game preset saved and activated."
 
+msgid "Game traffic detected"
+msgstr "Game traffic detected"
+
 msgid "Generating QR code..."
 msgstr "Generating QR code..."
 
@@ -519,9 +603,6 @@ msgstr "Higher CPU overhead than TPROXY"
 msgid "Human verification component unavailable."
 msgstr "Human verification component unavailable."
 
-msgid "IP Details"
-msgstr "IP Details"
-
 msgid "IP Geolocation"
 msgstr "IP Geolocation"
 
@@ -534,6 +615,9 @@ msgstr "Idle Timeout"
 msgid "Idle · Daemon On"
 msgstr "Idle · Daemon On"
 
+msgid "Ignore hosts= (Recommended)"
+msgstr "Ignore hosts= (Recommended)"
+
 msgid "In Smart mode, Fake-IP (198.18.0.0/15) on TCP 80/443 is resolved inside the 5438 tunnel via SNI, and UDP/443 QUIC passes through to lower Proxies."
 msgstr "In Smart mode, Fake-IP (198.18.0.0/15) on TCP 80/443 is resolved inside the 5438 tunnel via SNI, and UDP/443 QUIC passes through to lower Proxies."
 
@@ -542,9 +626,6 @@ msgstr "Inactive"
 
 msgid "Indexed:"
 msgstr "Indexed:"
-
-msgid "Inspect in Logs"
-msgstr "Inspect in Logs"
 
 msgid "Install"
 msgstr "Install"
@@ -561,8 +642,29 @@ msgstr "Installing Package"
 msgid "Invalid"
 msgstr "Invalid"
 
+msgid "Invalid IPv4 address."
+msgstr "Invalid IPv4 address."
+
 msgid "Invalid MAC format (aa:bb:cc:dd:ee:ff)."
 msgstr "Invalid MAC format (aa:bb:cc:dd:ee:ff)."
+
+msgid "Kernel TUN device /dev/net/tun (firmware build-time)"
+msgstr "Kernel TUN device /dev/net/tun (firmware build-time)"
+
+msgid "Kernel ip_set modules (firmware build-time)"
+msgstr "Kernel ip_set modules (firmware build-time)"
+
+msgid "Kernel nft_compat bridge for iptables-nft (firmware build-time)"
+msgstr "Kernel nft_compat bridge for iptables-nft (firmware build-time)"
+
+msgid "Kernel nft_socket module for native NftableMgr (firmware build-time)"
+msgstr "Kernel nft_socket module for native NftableMgr (firmware build-time)"
+
+msgid "Kernel nft_tproxy module (firmware build-time)"
+msgstr "Kernel nft_tproxy module (firmware build-time)"
+
+msgid "Kernel xt_TPROXY module for iptables-nft (firmware build-time)"
+msgstr "Kernel xt_TPROXY module for iptables-nft (firmware build-time)"
 
 msgid "LAN Devices"
 msgstr "LAN Devices"
@@ -587,6 +689,9 @@ msgstr "Layer 3 · Discovery & Proxy"
 
 msgid "Leigod Accelerator"
 msgstr "Leigod Accelerator"
+
+msgid "Leigod ID:"
+msgstr "Leigod ID:"
 
 msgid "Limitation: Rare games that resolve domain names first and then send non-443 UDP to Fake-IP may still be affected by another Proxy's Fake-IP mode. If matchmaking drifts or disconnects, switch the other Proxy to Redir-Host, bypass the device MAC in that Proxy, or disable other Proxy accelerators."
 msgstr "Limitation: Rare games that resolve domain names first and then send non-443 UDP to Fake-IP may still be affected by another Proxy's Fake-IP mode. If matchmaking drifts or disconnects, switch the other Proxy to Redir-Host, bypass the device MAC in that Proxy, or disable other Proxy accelerators."
@@ -614,6 +719,9 @@ msgstr "Log Level"
 
 msgid "Login failed"
 msgstr "Login failed"
+
+msgid "Login state incomplete. Refresh the QR code."
+msgstr "Login state incomplete. Refresh the QR code."
 
 msgid "Logs"
 msgstr "Logs"
@@ -660,6 +768,9 @@ msgstr "Mode"
 msgid "Mode & Engine"
 msgstr "Mode & Engine"
 
+msgid "Mode & Engine Details"
+msgstr "Mode & Engine Details"
+
 msgid "Mode 1"
 msgstr "Mode 1"
 
@@ -693,11 +804,20 @@ msgstr "Mode 9"
 msgid "Mode updated"
 msgstr "Mode updated"
 
+msgid "NSS conntrack flush evicts hardware-offloaded flows when the ecm module is loaded so new connections enter the acceleration path immediately."
+msgstr "NSS conntrack flush evicts hardware-offloaded flows when the ecm module is loaded so new connections enter the acceleration path immediately."
+
+msgid "NSS/conntrack flow flush on acceleration start"
+msgstr "NSS/conntrack flow flush on acceleration start"
+
 msgid "Native fw4 nft set without iptables translation"
 msgstr "Native fw4 nft set without iptables translation"
 
 msgid "Native nftables"
 msgstr "Native nftables"
+
+msgid "Native nftables CLI for fw4 / NftableMgr"
+msgstr "Native nftables CLI for fw4 / NftableMgr"
 
 msgid "New preset (unsaved)"
 msgstr "New preset (unsaved)"
@@ -747,6 +867,12 @@ msgstr "No presets defined. Select targets below to save."
 msgid "No server lines loaded."
 msgstr "No server lines loaded."
 
+msgid "No targets observed."
+msgstr "No targets observed."
+
+msgid "No traffic detected from accelerated devices"
+msgstr "No traffic detected from accelerated devices"
+
 msgid "No valid Emulate account"
 msgstr "No valid Emulate account"
 
@@ -764,6 +890,9 @@ msgstr "None detected."
 
 msgid "North Line"
 msgstr "North Line"
+
+msgid "Not accelerated: traffic is bypassing Leigod"
+msgstr "Not accelerated: traffic is bypassing Leigod"
 
 msgid "Not bound"
 msgstr "Not bound"
@@ -813,6 +942,9 @@ msgstr "OSS Stack"
 msgid "OSS TUN Frontend Engine"
 msgstr "OSS TUN Frontend Engine"
 
+msgid "Observed Targets"
+msgstr "Observed Targets"
+
 msgid "Off"
 msgstr "Off"
 
@@ -837,6 +969,9 @@ msgstr "Operation failed"
 msgid "Optional TUN frontend for OSS + TUN mode"
 msgstr "Optional TUN frontend for OSS + TUN mode"
 
+msgid "Optional TUN frontends (sing-box / clash-rs)"
+msgstr "Optional TUN frontends (sing-box / clash-rs)"
+
 msgid "Optional preset name"
 msgstr "Optional preset name"
 
@@ -846,8 +981,8 @@ msgstr "Other Lines"
 msgid "Override to accelerate in Smart mode."
 msgstr "Override to accelerate in Smart mode."
 
-msgid "Override to bypass in Smart mode."
-msgstr "Override to bypass in Smart mode."
+msgid "Override to bypass in Smart mode. Preset only adds deny entries."
+msgstr "Override to bypass in Smart mode. Preset only adds deny entries."
 
 msgid "Overview"
 msgstr "Overview"
@@ -899,6 +1034,9 @@ msgstr "Preset name"
 
 msgid "Preset name required."
 msgstr "Preset name required."
+
+msgid "Preset written to Custom Bypass Domains. Save to apply (deny only)."
+msgstr "Preset written to Custom Bypass Domains. Save to apply (deny only)."
 
 msgid "Primary Node IP:Port"
 msgstr "Primary Node IP:Port"
@@ -984,6 +1122,9 @@ msgstr "Replay 0-byte dropped TCP direct / via Proxy (15m TTL)."
 msgid "Request SMS code first."
 msgstr "Request SMS code first."
 
+msgid "Required shared library for acc-gw"
+msgstr "Required shared library for acc-gw"
+
 msgid "Requirements"
 msgstr "Requirements"
 
@@ -1056,6 +1197,9 @@ msgstr "SMS login failed"
 msgid "SMS verification required."
 msgstr "SMS verification required."
 
+msgid "SSDP discovery required for mobile App binding"
+msgstr "SSDP discovery required for mobile App binding"
+
 msgid "Satisfied"
 msgstr "Satisfied"
 
@@ -1122,8 +1266,14 @@ msgstr "Selected devices:"
 msgid "Sending SMS code..."
 msgstr "Sending SMS code..."
 
+msgid "Server LRS1 is the source of truth; built-in list is fallback only."
+msgstr "Server LRS1 is the source of truth; built-in list is fallback only."
+
 msgid "Server Line"
 msgstr "Server Line"
+
+msgid "Server rules only (Recommended)"
+msgstr "Server rules only (Recommended)"
 
 msgid "Set Active"
 msgstr "Set Active"
@@ -1173,6 +1323,9 @@ msgstr "Southwest Line"
 msgid "Stable with acc-gw; supports NSS flush & hot-update"
 msgstr "Stable with acc-gw; supports NSS flush & hot-update"
 
+msgid "Standard binaries in /usr/bin/ are managed via apk / opkg."
+msgstr "Standard binaries in /usr/bin/ are managed via apk / opkg."
+
 msgid "Standard binaries in /usr/bin/ are managed via apk / opkg. Use CLI Deploy for install commands."
 msgstr "Standard binaries in /usr/bin/ are managed via apk / opkg. Use CLI Deploy for install commands."
 
@@ -1191,8 +1344,20 @@ msgstr "Starting Acceleration"
 msgid "Starting Service"
 msgstr "Starting Service"
 
+msgid "Startup Guard"
+msgstr "Startup Guard"
+
+msgid "Startup Timeout"
+msgstr "Startup Timeout"
+
 msgid "State"
 msgstr "State"
+
+msgid "State File"
+msgstr "State File"
+
+msgid "State mismatch: acceleration marked active but core is not running"
+msgstr "State mismatch: acceleration marked active but core is not running"
 
 msgid "Status"
 msgstr "Status"
@@ -1209,6 +1374,12 @@ msgstr "Stop Acceleration"
 msgid "Stop Service"
 msgstr "Stop Service"
 
+msgid "Stop acceleration and pause the timer if the game produces no traffic in time."
+msgstr "Stop acceleration and pause the timer if the game produces no traffic in time."
+
+msgid "Stop acceleration to switch or remove accounts."
+msgstr "Stop acceleration to switch or remove accounts."
+
 msgid "Stopped"
 msgstr "Stopped"
 
@@ -1217,6 +1388,9 @@ msgstr "Stopping Acceleration"
 
 msgid "Stopping Service"
 msgstr "Stopping Service"
+
+msgid "Stopping soon if idle continues"
+msgstr "Stopping soon if idle continues"
 
 msgid "Strict region troubleshooting"
 msgstr "Strict region troubleshooting"
@@ -1272,6 +1446,12 @@ msgstr "Target Scope"
 msgid "Target:"
 msgstr "Target:"
 
+msgid "Test switch for suspected local interception entries."
+msgstr "Test switch for suspected local interception entries."
+
+msgid "The server LRS1 scope is the source of truth. The built-in allow list is off by default and only used as fallback when LRS1 is empty."
+msgstr "The server LRS1 scope is the source of truth. The built-in allow list is off by default and only used as fallback when LRS1 is empty."
+
 msgid "Timer & Idle Guard"
 msgstr "Timer & Idle Guard"
 
@@ -1284,8 +1464,14 @@ msgstr "Timer Running"
 msgid "Tips"
 msgstr "Tips"
 
+msgid "Total Accelerated"
+msgstr "Total Accelerated"
+
 msgid "Traffic"
 msgstr "Traffic"
+
+msgid "Tunnel Bytes"
+msgstr "Tunnel Bytes"
 
 msgid "Tunnel Egress"
 msgstr "Tunnel Egress"
@@ -1314,20 +1500,44 @@ msgstr "Unsaved selection changes will be overwritten. Proceed?"
 msgid "Update Preset"
 msgstr "Update Preset"
 
+msgid "User-space TPROXY target for iptables-nft"
+msgstr "User-space TPROXY target for iptables-nft"
+
 msgid "Uses PC credentials and full PC game/region/line catalog. Supports OSS Core and Stock Core."
 msgstr "Uses PC credentials and full PC game/region/line catalog. Supports OSS Core and Stock Core."
 
 msgid "Valid"
 msgstr "Valid"
 
+msgid "Verdict"
+msgstr "Verdict"
+
 msgid "Verification cancelled."
 msgstr "Verification cancelled."
+
+msgid "Verify Acceleration"
+msgstr "Verify Acceleration"
+
+msgid "Verifying Acceleration"
+msgstr "Verifying Acceleration"
 
 msgid "Virtual NIC"
 msgstr "Virtual NIC"
 
+msgid "Waiting for game"
+msgstr "Waiting for game"
+
+msgid "Watchdog Log"
+msgstr "Watchdog Log"
+
 msgid "[INVALID]"
 msgstr "[INVALID]"
+
+msgid "active"
+msgstr "active"
+
+msgid "cdnredirectdomains= entries are bypassed (CDN-static content served from edge). hosts= entries are ignored unless the hosts= test switch is enabled."
+msgstr "cdnredirectdomains= entries are bypassed (CDN-static content served from edge). hosts= entries are ignored unless the hosts= test switch is enabled."
 
 msgid "devices"
 msgstr "devices"
@@ -1337,6 +1547,18 @@ msgstr "devices to preset:"
 
 msgid "eBPF Detected"
 msgstr "eBPF Detected"
+
+msgid "hosts= Handling"
+msgstr "hosts= Handling"
+
+msgid "hosts= → block locally"
+msgstr "hosts= → block locally"
+
+msgid "hosts= → direct"
+msgstr "hosts= → direct"
+
+msgid "inactive"
+msgstr "inactive"
 
 msgid "inet tproxy_table via nft_tproxy & nft_socket"
 msgstr "inet tproxy_table via nft_tproxy & nft_socket"
@@ -1350,11 +1572,20 @@ msgstr "leigod-oss-core missing"
 msgid "leigod-oss-core not installed"
 msgstr "leigod-oss-core not installed"
 
+msgid "may interfere with Leigod acceleration"
+msgstr "may interfere with Leigod acceleration"
+
 msgid "minutes"
 msgstr "minutes"
 
 msgid "missing (TUN)"
 msgstr "missing (TUN)"
+
+msgid "nf_tables translation layer (no iptables-legacy)"
+msgstr "nf_tables translation layer (no iptables-legacy)"
+
+msgid "no live counter"
+msgstr "no live counter"
 
 msgid "optional"
 msgstr "optional"
@@ -1364,6 +1595,12 @@ msgstr "presets"
 
 msgid "running"
 msgstr "running"
+
+msgid "seconds"
+msgstr "seconds"
+
+msgid "stopped"
+msgstr "stopped"
 
 msgid "timeout"
 msgstr "timeout"

@@ -22,7 +22,8 @@ var callSetConfig = rpc.declare({
 	params: [
 		'enabled', 'mode', 'fw_backend', 'tun_engine',
 		'oss_routing_mode', 'oss_tcp_fallback', 'oss_custom_allow', 'oss_custom_deny',
-		'auto_pause', 'idle_stop', 'idle_timeout', 'nss_flush', 'log_level'
+		'auto_pause', 'idle_stop', 'idle_timeout', 'start_guard', 'start_timeout',
+		'nss_flush', 'log_level', 'base_allow_mode', 'hosts_mode'
 	],
 	expect: {}
 });
@@ -111,7 +112,13 @@ var callSyncGames = rpc.declare({
 var callSearchGames = rpc.declare({
 	object: 'luci.leigod',
 	method: 'search_games',
-	params: ['query', 'limit'],
+	params: ['query', 'limit', 'ids'],
+	expect: {}
+});
+
+var callRecentGames = rpc.declare({
+	object: 'luci.leigod',
+	method: 'recent_games',
 	expect: {}
 });
 
@@ -136,6 +143,13 @@ var callSaveGamePreset = rpc.declare({
 	expect: {}
 });
 
+var callSpeedStats = rpc.declare({
+	object: 'luci.leigod',
+	method: 'speed_stats',
+	params: ['game_ids'],
+	expect: {}
+});
+
 var callDeleteGamePreset = rpc.declare({
 	object: 'luci.leigod',
 	method: 'delete_game_preset',
@@ -149,6 +163,26 @@ var callActivateGamePreset = rpc.declare({
 	params: ['id'],
 	expect: {}
 });
+
+function fmtQuota(v) {
+	if (v === null || v === undefined || v === '') return '-';
+	var s = String(v).trim();
+	var secs = null;
+	if (/^\d+$/.test(s)) {
+		var n = Number(s);
+		secs = (n > 1e9) ? Math.max(0, Math.floor(n - Date.now() / 1000)) : n;
+	} else {
+		var m = s.match(/(?:(\d+)\s*(?:小时|hours?|hrs?|h))?\s*(?:(\d+)\s*(?:分|minutes?|mins?|m))?\s*(?:(\d+)\s*(?:秒|seconds?|secs?|s))?/i);
+		if (m && (m[1] !== undefined || m[2] !== undefined || m[3] !== undefined)) {
+			secs = (parseInt(m[1], 10) || 0) * 3600 + (parseInt(m[2], 10) || 0) * 60 + (parseInt(m[3], 10) || 0);
+		}
+	}
+	if (secs === null || !isFinite(secs)) return s;
+	var h = Math.floor(secs / 3600);
+	var mi = Math.floor((secs % 3600) / 60);
+	var se = secs % 60;
+	return (h > 0 ? (h + '小时') : '') + mi + '分' + se + '秒';
+}
 
 function fmtTimestamp(ts) {
 	if (!ts) return '-';
@@ -354,24 +388,32 @@ return view.extend({
 			? 'tun:iptables'
 			: ((cfg.fw_backend === 'nftables') ? 'tproxy:nftables' : 'tproxy:iptables');
 
+		var applyCtrlBtn = null, applyCoreBtn = null, applyAccBtn = null;
+
 		var ctrlModeSel = icons.select([
 			{ value: 'companion', label: _('@Deprecated Companion Mode') + ' (' + _('Mobile App') + ')' },
 			{ value: 'emulate', label: _('Emulate Mode') + ' (' + _('PC Account') + ')' }
-		], cm, null, { 'style': 'min-width:250px;' });
+		], cm, function() {
+			if (applyCtrlBtn) applyCtrlBtn.disabled = (ctrlModeSel.value === cm);
+		}, { 'style': 'min-width:250px;' });
 
 		var coreSel = icons.select([
 			{ value: 'stock', label: _('Stock Core') + ' (acc-gw)' },
 			{ value: 'oss', label: _('OSS Core') + ' (leigod-oss-core)', disabled: (cm !== 'emulate') }
-		], coreEng, null, { 'style': 'min-width:250px;' });
+		], coreEng, function() {
+			if (applyCoreBtn) applyCoreBtn.disabled = (coreSel.value === coreEng);
+		}, { 'style': 'min-width:250px;' });
 		if (cm !== 'emulate') coreSel.disabled = true;
 
 		var accModeSel = icons.select([
 			{ value: 'tproxy:iptables', label: 'TPROXY (iptables-nft)' },
 			{ value: 'tproxy:nftables', label: 'TPROXY (' + _('Native nftables') + ')' },
 			{ value: 'tun:iptables', label: 'TUN (' + _('Virtual NIC') + ')' }
-		], curAccCombo, null, { 'style': 'min-width:250px;' });
+		], curAccCombo, function() {
+			if (applyAccBtn) applyAccBtn.disabled = (accModeSel.value === curAccCombo);
+		}, { 'style': 'min-width:250px;' });
 
-		var applyCtrlBtn = icons.btn('check', _('Apply'), 'cbi-button-apply', function() {
+		applyCtrlBtn = icons.btn('check', _('Apply'), 'cbi-button-apply', function() {
 			var nextMode = ctrlModeSel.value || 'companion';
 			if (nextMode === cm) return;
 			ui.showModal(_('Switching Mode'), [
@@ -391,7 +433,7 @@ return view.extend({
 			});
 		});
 
-		var applyCoreBtn = icons.btn('check', _('Apply'), 'cbi-button-apply', function() {
+		applyCoreBtn = icons.btn('check', _('Apply'), 'cbi-button-apply', function() {
 			var nextCore = coreSel.value || 'stock';
 			if (nextCore === coreEng) return;
 			ui.showModal(_('Switching Core Engine'), [
@@ -410,16 +452,16 @@ return view.extend({
 				ui.addNotification(null, E('p', {}, String(err)), 'error');
 			});
 		});
-		if (cm !== 'emulate') applyCoreBtn.disabled = true;
+		applyCoreBtn.disabled = true;
 
-		var applyAccBtn = icons.btn('check', _('Apply'), 'cbi-button-apply', function() {
+		applyAccBtn = icons.btn('check', _('Apply'), 'cbi-button-apply', function() {
 			var parts = (accModeSel.value || 'tproxy:iptables').split(':');
 			var m = parts[0] || 'tproxy';
 			var b = parts[1] || 'iptables';
 			ui.showModal(_('Applying Settings'), [
 				E('p', { 'class': 'spinning' }, _('Executing...'))
 			]);
-			callSetConfig(null, m, b, null, null, null, null, null, null, null, null, null, null).then(function(res) {
+			callSetConfig(null, m, b, null, null, null, null, null, null, null, null, null, null, null, null, null, null).then(function(res) {
 				ui.hideModal();
 				if (res && res.code === 0) {
 					ui.addNotification(null, E('p', {}, res.message || _('Acceleration mode applied')), 'info');
@@ -433,8 +475,13 @@ return view.extend({
 			});
 		});
 
-		var ctrlTipBtn = icons.tipBtn(_('Tips'), _('Control Mode Details'), function() {
-			return E('div', { 'class': 'lg-table-wrap' }, [
+		applyCtrlBtn.disabled = true;
+		applyAccBtn.disabled = true;
+
+		var modeTipsBtn = icons.tipBtn(_('Tips'), _('Mode & Engine Details'), function() {
+			return [
+				E('div', { 'style': 'font-weight:600;margin-bottom:6px;' }, _('Control Mode Details')),
+				E('div', { 'class': 'lg-table-wrap', 'style': 'margin-bottom:14px;' }, [
 				E('table', { 'class': 'lg-table' }, [
 					E('thead', {}, [
 						E('tr', {}, [
@@ -453,11 +500,9 @@ return view.extend({
 						])
 					])
 				])
-			]);
-		});
-
-		var coreTipBtn = icons.tipBtn(_('Tips'), _('Core Engine Comparison'), function() {
-			return E('div', { 'class': 'lg-table-wrap' }, [
+			]),
+				E('div', { 'style': 'font-weight:600;margin-bottom:6px;' }, _('Core Engine Comparison')),
+				E('div', { 'class': 'lg-table-wrap', 'style': 'margin-bottom:14px;' }, [
 				E('table', { 'class': 'lg-table' }, [
 					E('thead', {}, [
 						E('tr', {}, [
@@ -479,11 +524,9 @@ return view.extend({
 						])
 					])
 				])
-			]);
-		});
-
-		var accTipBtn = icons.tipBtn(_('Tips'), _('Acceleration Mode Comparison'), function() {
-			return E('div', { 'class': 'lg-table-wrap' }, [
+			]),
+				E('div', { 'style': 'font-weight:600;margin-bottom:6px;' }, _('Acceleration Mode Comparison')),
+				E('div', { 'class': 'lg-table-wrap' }, [
 				E('table', { 'class': 'lg-table' }, [
 					E('thead', {}, [
 						E('tr', {}, [
@@ -514,59 +557,19 @@ return view.extend({
 						])
 					])
 				])
-			]);
+			])
+			];
 		});
 
 		var cards = [
 			icons.card(_('Mode & Engine'), null, [
-				icons.formRow(_('Control Mode'), [ctrlModeSel, applyCtrlBtn, ctrlTipBtn],
+				icons.formRow(_('Control Mode'), [ctrlModeSel, applyCtrlBtn],
 					cm !== 'emulate' ? _('@Deprecated: Mobile whitelist may cause high ping/loss.') : null),
-				icons.formRow(_('Core Engine'), [coreSel, applyCoreBtn, coreTipBtn],
+				icons.formRow(_('Core Engine'), [coreSel, applyCoreBtn],
 					cm !== 'emulate' ? _('Locked to Stock Core under Companion Mode.') : null),
-				icons.formRow(_('Acceleration Mode'), [accModeSel, applyAccBtn, accTipBtn])
-			])
+				icons.formRow(_('Acceleration Mode'), [accModeSel, applyAccBtn])
+			], modeTipsBtn)
 		];
-
-		// Dedicated OSS Core / TUN Engine card when Emulate + OSS is active
-		if (cm === 'emulate' && coreEng === 'oss') {
-			var engines = st.oss_engines || {};
-			var coreInfo = engines['leigod-oss-core'] || {};
-			var isTun = ((cfg.mode || 'tproxy') === 'tun');
-			var depsLink = E('a', { 'href': L.url('admin/services/leigod/deps'), 'style': 'font-size:12px;' }, _('Manage in Dependencies'));
-
-			var coreStatusNode = E('div', { 'class': 'lg-ctrl-line' }, [
-				coreInfo.installed
-					? icons.badge(true, 'leigod-oss-core (' + (coreInfo.source === 'system' ? _('System') : _('Plugin')) + ')')
-					: icons.badge(false, _('leigod-oss-core not installed')),
-				depsLink
-			]);
-
-			var geoStatusNode = E('div', { 'class': 'lg-ctrl-line' }, [
-				st.geoip_installed
-					? icons.badge(true, _('Installed') + ' (' + (st.geoip_count || 0) + ' CIDR)')
-					: icons.badge(false, _('Not installed (China IPs will not bypass)'), true),
-				E('a', { 'href': L.url('admin/services/leigod/deps'), 'style': 'font-size:12px;' }, _('Dependencies'))
-			]);
-
-			var ossRows = [
-				icons.formRow(_('Base Core'), coreStatusNode,
-					isTun ? _('5438 bridge for TUN.') : _('Built-in TPROXY.')),
-				icons.formRow(_('China IP GeoIP'), geoStatusNode)
-			];
-
-			if (isTun) {
-				var curTunInfo = engines[tunEng] || {};
-				var tunStatusNode = E('div', { 'class': 'lg-ctrl-line' }, [
-					curTunInfo.installed
-						? icons.badge(true, tunEng + ' (' + (curTunInfo.path || '') + ')')
-						: icons.badge(false, tunEng + ' (' + _('Not installed') + ')'),
-					E('a', { 'href': L.url('admin/services/leigod/settings'), 'style': 'font-size:12px;' }, _('Configure in Settings'))
-				]);
-				ossRows.push(icons.formRow(_('TUN Frontend Engine'), tunStatusNode));
-			}
-
-			cards.push(icons.card(_('OSS Stack'), null, ossRows));
-		}
 
 		this._modeSettingsSection.innerHTML = '';
 		cards.forEach(function(c) { self._modeSettingsSection.appendChild(c); });
@@ -659,16 +662,31 @@ return view.extend({
 					])
 				]));
 
+				var unknownState = 0;
 				self._qrTimer = window.setInterval(function() {
+					// Modal may be dismissed without the Close button; stop polling.
+					if (!document.body.contains(qrArea)) {
+						self._stopQrPoll();
+						return;
+					}
 					callQrPoll(qcode).then(function(pr) {
 						if (!pr || pr.code !== 0) return;
 						if (pr.state === 1) {
+							unknownState = 0;
 							statusLabel.textContent = _('Scanned. Confirm on mobile.');
 						} else if (pr.state === 2 && pr.logged_in) {
 							onLoginSuccess(pr.user);
+						} else if (pr.state === 2) {
+							unknownState += 1;
+							if (unknownState >= 5) {
+								self._stopQrPoll();
+								statusLabel.textContent = _('Login state incomplete. Refresh the QR code.');
+							}
 						} else if (pr.state === 3 || pr.state === 4) {
 							self._stopQrPoll();
 							statusLabel.textContent = _('QR expired.');
+						} else {
+							unknownState = 0;
 						}
 					}).catch(function() {});
 				}, 2000);
@@ -917,7 +935,7 @@ return view.extend({
 
 	_formatAccountOption: function(a) {
 		var prefix = (a.valid === false) ? (_('[INVALID]') + ' ') : '';
-		return prefix + (a.nickname || a.nn_id) + ' (' + a.nn_id + ')';
+		return prefix + (a.nickname || a.nn_id) + ' (' + (a.nn_number || a.nn_id) + ')';
 	},
 
 	_pingAllAccounts: function(silent) {
@@ -950,6 +968,7 @@ return view.extend({
 		var acc = this._acc || {};
 		var accounts = acc.accounts || [];
 		var activeId = acc.active_account_id || '';
+		var accActive = !!(acc.active_acc && acc.active_acc.active);
 		var cur = null;
 		accounts.forEach(function(a) {
 			if (a.nn_id === activeId) cur = a;
@@ -977,21 +996,21 @@ return view.extend({
 			},
 			{ 'style': 'min-width:230px;' }
 		);
+		acctSel.disabled = accActive;
 
 		var infoNode;
 		if (cur) {
 			var valid = (cur.valid !== false);
 			var dispName = (valid ? '' : (_('[INVALID]') + ' ')) + (cur.nickname || cur.nn_id);
-			var regStr = (cur.province_code || acc.province_code || '-') +
-				((cur.city_name_cn || acc.city_name_cn) ? (' / ' + (cur.city_name_cn || acc.city_name_cn)) : '') +
-				((cur.isp || acc.isp) ? (' (' + (cur.isp || acc.isp) + ')') : '');
-			infoNode = E('div', { 'class': 'lg-ctrl-line', 'style': 'margin-top:8px;font-size:12.5px;' }, [
+			var infoParts = [
 				E('strong', { 'style': valid ? '' : 'color:#f87171;' }, dispName),
-				E('span', { 'style': 'opacity:0.85;' }, 'ID: ' + cur.nn_id),
-				E('span', { 'style': 'opacity:0.85;' }, _('Quota:') + ' ' + (cur.expired_time || '-')),
-				E('span', { 'style': 'opacity:0.85;' }, _('Region:') + ' ' + regStr),
+				E('span', { 'style': 'opacity:0.85;' }, _('Quota:') + ' ' + fmtQuota(cur.expired_time_stamp || cur.expired_time_second || cur.expired_time)),
 				valid ? icons.badge(true, _('Valid')) : icons.badge(false, _('[INVALID]'))
-			]);
+			];
+			if (cur.experience_time_stamp > 0) {
+				infoParts.push(E('span', { 'style': 'opacity:0.85;' }, _('Experience:') + ' ' + fmtQuota(cur.experience_time_stamp)));
+			}
+			infoNode = E('div', { 'class': 'lg-ctrl-line', 'style': 'margin-top:8px;font-size:12.5px;' }, infoParts);
 		} else {
 			infoNode = E('div', { 'class': 'lg-help', 'style': 'margin-top:6px;' },
 				_('Not signed in.'));
@@ -1029,7 +1048,11 @@ return view.extend({
 						}, _('Delete'))
 					])
 				]);
-			}));
+			}, false, accActive));
+		}
+
+		if (accActive) {
+			ctrlBtns.push(E('span', { 'class': 'lg-help' }, _('Stop acceleration to switch or remove accounts.')));
 		}
 
 		this._acctRowWrap.innerHTML = '';
@@ -1140,6 +1163,12 @@ return view.extend({
 		this._bodySection.appendChild(presetsCard);
 
 		this._searchGames('');
+		callRecentGames().then(function(res) {
+			if (res && res.code === 0 && res.game_ids && res.game_ids.length > 0) {
+				self._recentIds = res.game_ids;
+				self._searchGames('', res.game_ids[0], 0, 0, 0, res.game_ids);
+			}
+		}).catch(function() {});
 		if (!this._autoPinged && (acc.accounts || []).length > 0) {
 			this._autoPinged = true;
 			this._pingAllAccounts(true);
@@ -1180,10 +1209,10 @@ return view.extend({
 		});
 	},
 
-	_searchGames: function(query, selectGameId, selectAreaId, selectLineId, selectLineType) {
+	_searchGames: function(query, selectGameId, selectAreaId, selectLineId, selectLineType, ids) {
 		var self = this;
 		var seq = (this._searchReqSeq = (this._searchReqSeq || 0) + 1);
-		callSearchGames(query || '', 25).then(function(res) {
+		callSearchGames(query || '', 25, ids || null).then(function(res) {
 			if (seq !== self._searchReqSeq) return;
 			if (!res || res.code !== 0) {
 				if (self._catalogMeta)
@@ -1345,7 +1374,12 @@ return view.extend({
 				} else if (l.leigod_total_delay > 0) {
 					delayStr = ' · ~' + l.leigod_total_delay + 'ms';
 				}
-				var text = prefix + l.line_title + (ispTag ? (' (' + ispTag + ')') : '') + delayStr;
+				var coordStr = '';
+				var lat = parseFloat(l.latitude), lon = parseFloat(l.longitude);
+				if (isFinite(lat) && isFinite(lon) && (lat !== 0 || lon !== 0)) {
+					coordStr = ' · @' + lat.toFixed(2) + ',' + lon.toFixed(2);
+				}
+				var text = prefix + l.line_title + (ispTag ? (' (' + ispTag + ')') : '') + delayStr + coordStr;
 				var opt = E('option', { 'value': String(l.line_id) }, text);
 				if (l.line_id === curVal) opt.selected = true;
 				og.appendChild(opt);
@@ -1381,6 +1415,7 @@ return view.extend({
 				return;
 			}
 			self._linesList = res.lines;
+			self._isUdpPing = res.is_udp_ping;
 			var wantLine = self._pendingLineId || 0;
 			var wantType = self._pendingLineType || 0;
 			self._pendingLineId = 0;
@@ -1493,6 +1528,8 @@ return view.extend({
 				E('td', {}, p.game_name || ('#' + p.game_id)),
 				E('td', {}, p.region || ('#' + p.area_id)),
 				E('td', {}, (p.line_id > 0 && p.line) ? p.line : _('Auto')),
+				E('td', {}, (self._speedTimes && self._speedTimes[p.game_id] !== undefined)
+					? fmtQuota(self._speedTimes[p.game_id]) : '-'),
 				E('td', {}, E('div', { 'class': 'lg-ctrl-line' }, [
 					icons.btn('check', _('Activate'), isAct ? 'cbi-button-neutral' : 'cbi-button-apply', function() {
 						callActivateGamePreset(p.id).then(function(res) {
@@ -1546,12 +1583,25 @@ return view.extend({
 						E('th', {}, _('Game')),
 						E('th', {}, _('Region')),
 						E('th', {}, _('Line')),
+						E('th', {}, _('Total Accelerated')),
 						E('th', { 'style': 'width:220px;' }, _('Actions'))
 					])
 				]),
 				E('tbody', {}, bodyRows)
 			])
 		]));
+
+		// Lazily fetch cumulative per-game acceleration time once per id set.
+		var idsKey = list.map(function(p) { return p.game_id; }).filter(Boolean).join(',');
+		if (idsKey && this._speedStatsKey !== idsKey) {
+			this._speedStatsKey = idsKey;
+			callSpeedStats(list.map(function(p) { return p.game_id; })).then(function(res) {
+				if (res && res.code === 0 && res.stats) {
+					self._speedTimes = res.stats;
+					self._renderGamePresetsTable();
+				}
+			}).catch(function() {});
+		}
 	},
 
 	_reloadState: function() {

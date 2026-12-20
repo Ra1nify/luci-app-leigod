@@ -49,6 +49,15 @@ var callActivateDevicePreset = rpc.declare({
 	expect: {}
 });
 
+function isValidIpv4(s) {
+	var m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(s || '');
+	if (!m) return false;
+	for (var i = 1; i <= 4; i++) {
+		if (Number(m[i]) > 255) return false;
+	}
+	return true;
+}
+
 return view.extend({
 	load: function() {
 		return Promise.all([
@@ -318,7 +327,7 @@ return view.extend({
 				var titleLine = E('div', { 'style': 'display:flex;flex-wrap:wrap;align-items:center;gap:6px;' }, [
 					E('span', { 'style': 'font-weight:600;' }, p.name || _('Unnamed')),
 					isActive ? icons.badge(true, _('Active')) : '',
-					isEditing ? E('span', {
+					(isEditing && !isActive) ? E('span', {
 						'style': 'font-size:11.5px;padding:1px 7px;border-radius:4px;border:1px solid var(--lg-border);opacity:0.85;'
 					}, _('Editing')) : ''
 				]);
@@ -356,7 +365,7 @@ return view.extend({
 		this._presetSection.innerHTML = '';
 		this._presetSection.appendChild(icons.card(
 			_('Device Presets'),
-			_('MAC-bound; dynamic LAN IP resolution.'),
+			null,
 			[
 				E('div', { 'class': 'lg-table-wrap' }, [
 					E('table', { 'class': 'lg-table' }, [
@@ -400,6 +409,10 @@ return view.extend({
 						}
 						var name = (nameEl.value || '').trim() || mac;
 						var ip = (ipEl.value || '').trim();
+						if (ip && !isValidIpv4(ip)) {
+							ui.addNotification(null, E('p', {}, _('Invalid IPv4 address.')), 'error');
+							return;
+						}
 						self._selectedMap[mac] = { mac: mac, name: name, last_ip: ip };
 						self._manualOffline[mac] = { mac: mac, name: name, ip: ip, online: false };
 						self._rebuildAllDevices();

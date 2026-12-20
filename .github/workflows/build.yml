@@ -32,6 +32,27 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Lint Shell / JS / Python
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq shellcheck
+          # SC3043: OpenWrt /bin/sh is busybox ash, which supports `local`.
+          shellcheck -x -s sh --exclude=SC3043 \
+            root/usr/lib/leigod/common.sh root/usr/lib/leigod/watchdog.sh root/usr/lib/leigod/oss.sh \
+            root/usr/lib/leigod/core-installer.sh root/usr/lib/leigod/deps-check.sh \
+            root/usr/lib/leigod/postinst.sh root/usr/lib/leigod/preuninst.sh \
+            root/etc/init.d/leigod root/etc/hotplug.d/firewall/99-leigod \
+            root/etc/uci-defaults/99-luci-app-leigod root/usr/libexec/rpcd/luci.leigod
+          for f in htdocs/luci-static/resources/leigod/*.js htdocs/luci-static/resources/view/leigod/*.js; do
+            node --check "$f"
+          done
+          python3 -m py_compile build_apk.py
+
       - name: Resolve Version
         env:
           EVENT_NAME: ${{ github.event_name }}

@@ -57,10 +57,13 @@ return view.extend({
 			nodeText += ' (' + tunnel.node_delay_ms + ' ms)';
 
 		var m = tunnel.idle_meter || {};
-		var meterText = fmtBytes(m.bytes || 0) + ' ' + _('total') + ' · +' + fmtBytes(m.delta || 0) + '/10s';
+		var meterText = fmtBytes(m.bytes || 0) + ' ' + _('total') + ' · +' + fmtBytes(m.delta || 0) + '/' + (m.interval || 10) + 's';
 		if (tunnel.idle_stop) {
-			var rem = Math.max(0, (m.timeout || 300) - (m.idle_secs || 0));
+			var rem = Math.max(0, ((m.timeout || 300) * 3) - (m.idle_secs || 0));
 			meterText += ' · ' + _('Cutoff:') + ' ' + rem + 's';
+			if (m.warn) {
+				meterText += ' · ' + _('Stopping soon if idle continues');
+			}
 		}
 
 		var standbyNode = (tunnel.all_nodes && tunnel.all_nodes.length > 0)
@@ -108,7 +111,7 @@ return view.extend({
 		var rawSyslog = initial.syslog || '';
 
 		var sourceEl = E('select', {}, [
-			E('option', { 'value': 'watchdog', 'selected': true }, _('Daemon Log')),
+			E('option', { 'value': 'watchdog', 'selected': true }, _('Watchdog Log')),
 			E('option', { 'value': 'oss' }, _('OSS Core Log')),
 			E('option', { 'value': 'acc_pc' }, _('Tunnel Log (acc_PC.log)')),
 			E('option', { 'value': 'daemon' }, _('Daemon Log (acc_daemon.log)')),

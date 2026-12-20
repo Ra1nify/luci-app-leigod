@@ -1,4 +1,4 @@
-# 架构、服务进程与双模式说明（v1.5.0）
+# 架构、服务进程与双模式说明（v2.3.3）
 
 本文档说明 `luci-app-leigod` 在 OpenWrt 22.03–25.12（`fw4` / `nftables`）上的服务进程架构、多账号与预设体系、MAC 主键动态 IP 映射与热追踪，以及 **Companion Mode（伴侣模式）** 与 **Emulate Mode（模拟模式）** 的边界设计。
 
@@ -22,7 +22,7 @@
 2. **TUN 链路修复（`_check_tun_linkup`）**：在 OpenWrt 25.12 上 `acc-gw` 创建 `tun_PC` 等虚拟网卡后常处于 `down` 且缺少策略路由，看门狗自动补齐 `10.10.x.1/30`、`UP` 状态与 `fwmark 0x101..0x105 -> table 101..105`。
 3. **Qualcomm NSS 加速驱逐（`_check_nss_flush`）**：当设备新加入加速集合且系统加载了 `ecm` 模块时，自动执行 `conntrack -D` 驱逐旧直连连接，确保新连接立即切入加速路径。
 4. **空闲残留回收（`_check_idle_residual`）**：当确认无活跃加速 worker 连续超过 20s，自动清理孤立 `tun_*`、空 `ipset` 和残留策略路由。
-5. **无流量自动停止（`_check_idle_traffic_autostop`）**：开启 `idle_stop` 后，通过 `nftables` `inet leigod_meter` 仅统计有效游戏流量（过滤 `~184 B / 10s` 的纯隧道心跳），超过设定时长无有效流量则自动停止加速并暂停计时。
+5. **无流量自动停止（`_check_idle_traffic_autostop`）**：开启 `idle_stop` 后，按隧道字节速率判定空闲（阈值 `6400 B/s`，高于 EA/Steam 等平台后台流量速率），超过设定时长无游戏流量则自动停止加速并暂停计时。启动守卫（`_check_start_guard`）同理：以单 tick 速率或累计 512KiB 判定游戏已启动，超时未启动则停机并暂停计时。
 6. **设备预设 MAC→IP 热同步（`sync_active_devices`）**：模拟模式加速运行期间，每 ~20s 按活跃设备预设中的 MAC 地址复核实时 ARP / DHCP 租约；一旦离线设备上线或 DHCP 改派新 IP，直接向活跃 `target_*` `ipset` / `inet tproxy_table target_src_ips_` 热注入新 IP 并驱逐旧 conntrack。
 
 ---

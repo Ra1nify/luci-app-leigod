@@ -43,6 +43,12 @@ var callTunnelInfo = rpc.declare({
 	expect: {}
 });
 
+var callGameCheck = rpc.declare({
+	object: 'luci.leigod',
+	method: 'game_check',
+	expect: {}
+});
+
 var callPauseTime = rpc.declare({
 	object: 'luci.leigod',
 	method: 'pause_time',
@@ -92,6 +98,29 @@ function fmtBytes(n) {
 	if (n < 1024) return n + ' B';
 	if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
 	return (n / 1048576).toFixed(2) + ' MB';
+}
+
+// expired_time comes back either as a formatted string ("8765小时34分",
+// sometimes with 秒) or as a number (seconds remaining / epoch). Always
+// render the seconds unit so the precision is explicit.
+function fmtQuota(v) {
+	if (v === null || v === undefined || v === '') return '-';
+	var s = String(v).trim();
+	var secs = null;
+	if (/^\d+$/.test(s)) {
+		var n = Number(s);
+		secs = (n > 1e9) ? Math.max(0, Math.floor(n - Date.now() / 1000)) : n;
+	} else {
+		var m = s.match(/(?:(\d+)\s*(?:小时|hours?|hrs?|h))?\s*(?:(\d+)\s*(?:分|minutes?|mins?|m))?\s*(?:(\d+)\s*(?:秒|seconds?|secs?|s))?/i);
+		if (m && (m[1] !== undefined || m[2] !== undefined || m[3] !== undefined)) {
+			secs = (parseInt(m[1], 10) || 0) * 3600 + (parseInt(m[2], 10) || 0) * 60 + (parseInt(m[3], 10) || 0);
+		}
+	}
+	if (secs === null || !isFinite(secs)) return s;
+	var h = Math.floor(secs / 3600);
+	var mi = Math.floor((secs % 3600) / 60);
+	var se = secs % 60;
+	return (h > 0 ? (h + '小时') : '') + mi + '分' + se + '秒';
 }
 
 function normMode(cm) {
@@ -154,7 +183,10 @@ return view.extend({
 
 		var label = engines.join(', ');
 		if (others.length > 0) {
-			return icons.badge(true, _('Detected:') + ' ' + label + ' (' + _('ACL bypass') + ')', true);
+			return icons.badge(true, _('Detected:') + ' ' + label + ' — ' + _('may interfere with Leigod acceleration'), true);
+		}
+		if (p.nikki_present) {
+			return icons.badge(true, _('Detected:') + ' ' + label + ' — ' + _('may interfere with Leigod acceleration'), true);
 		}
 		return icons.badge(true, _('Detected:') + ' ' + label);
 	},
@@ -165,6 +197,11 @@ return view.extend({
 			if (list[i] && list[i].id === activeId) return list[i];
 		}
 		return list[0];
+	},
+
+	_presetDisplayName: function(p) {
+		if (!p) return '';
+		return p.name || p.game_name || p.id || '';
 	},
 
 	_renderDevicePresetNode: function(accActive) {
@@ -233,7 +270,7 @@ return view.extend({
 					(activeAcc.area_title ? ' / ' + activeAcc.area_title : '') +
 					(activeAcc.line_title ? ' / ' + activeAcc.line_title : '');
 			} else if (cur) {
-				label = cur.name + ' (' + cur.game_name + ' / ' + (cur.region || '-') + ' / ' + (cur.line || 'auto') + ')';
+				label = this._presetDisplayName(cur) + ' (' + cur.game_name + ' / ' + (cur.region || '-') + ' / ' + (cur.line || 'auto') + ')';
 			} else {
 				label = (this._lastSt && this._lastSt.active_game) || '-';
 			}
@@ -252,7 +289,7 @@ return view.extend({
 
 		var sel = icons.select(
 			list.map(function(p) {
-				var desc = (p.name || p.game_name) + ' · ' + (p.region || '-') + ' · ' + (p.line || 'auto');
+				var desc = self._presetDisplayName(p) + ' · ' + (p.region || '-') + ' · ' + (p.line || 'auto');
 				return { value: p.id, label: desc };
 			}),
 			cur ? cur.id : '',
@@ -429,6 +466,8 @@ return view.extend({
 				}));
 			}
 
+			// Timer button doubles as a state indicator: pause/resume may drift
+			// from acceleration state, so always show it for valid accounts.
 			if (isValidAcct) {
 				buttons.push(isPaused
 					? icons.btn('play', _('Resume Timer'), 'cbi-button-apply', function() {
@@ -482,19 +521,23 @@ return view.extend({
 			daemonNode = daemonBadge;
 		}
 
+		var coreStateNode;
+		if (isOss) {
+			var ossOk = !!(st.oss_running || st.watchdog_running);
+			var ossState = st.oss_running
+				? (_('Accelerating') + (st.mode === 'tun' ? (' (' + tunEngine + ')') : ' (leigod-oss-core)'))
+				: (st.watchdog_running ? _('Idle · Daemon On') : _('Stopped'));
+			var ossText = ossState + (st.oss_installed
+				? (' · ' + (st.oss_version || 'leigod-oss-core'))
+				: (' · ' + _('leigod-oss-core not installed')));
+			coreStateNode = icons.badge(ossOk, ossText, !ossOk && st.oss_installed);
+		} else if (st.installed) {
+			coreStateNode = daemonNode;
+		} else {
+			coreStateNode = icons.badge(false, _('Not installed'));
+		}
 		var rows = [
-			isOss
-				? icons.kvRow(_('OSS Core'), st.oss_installed
-					? icons.badge(true, st.oss_version || 'leigod-oss-core')
-					: icons.badge(false, _('leigod-oss-core not installed')))
-				: icons.kvRow(_('Stock Core'), st.installed
-					? icons.badge(true, _('Installed') + ' (v' + (st.version || 'unknown') + ')')
-					: icons.badge(false, _('Not installed'))),
-			icons.kvRow(_('Core Process'), isOss
-				? (st.oss_running
-					? icons.badge(true, _('Accelerating') + (st.mode === 'tun' ? (' (' + tunEngine + ')') : ' (leigod-oss-core)'))
-					: (st.watchdog_running ? icons.badge(true, _('Idle · Daemon On')) : icons.badge(false, _('Stopped'))))
-				: daemonNode)
+			icons.kvRow(_('Core Status'), coreStateNode)
 		];
 
 		if (isEmulate) {
@@ -502,20 +545,27 @@ return view.extend({
 			if (hasToken) {
 				var prefix = (!isValidAcct) ? (_('[INVALID]') + ' ') : '';
 				var dispName = prefix + (acc.nickname || acc.nn_id || '-');
-				accountNode = E('div', { 'class': 'lg-ctrl-line' }, [
+				var acctParts = [
 					E('strong', { 'style': !isValidAcct ? 'color:#f87171;' : '' }, dispName),
-					E('span', { 'style': 'opacity:0.8;' }, _('Quota:') + ' ' + (acc.expired_time || '-')),
+					E('span', { 'style': 'opacity:0.8;' }, _('Quota:') + ' ' + fmtQuota(acc.expired_time_stamp || acc.expired_time_second || acc.expired_time)),
 					isValidAcct
 						? (isPaused ? icons.badge(false, _('Timer Paused'), true) : icons.badge(true, _('Timer Running')))
 						: icons.badge(false, _('Invalid'))
-				]);
+				];
+				if (acc.nn_number) {
+					acctParts.push(E('span', { 'style': 'opacity:0.75;' }, _('Leigod ID:') + ' ' + acc.nn_number));
+				}
+				if (acc.is_pay_user === 0) {
+					acctParts.push(icons.badge(false, _('Free'), true));
+				}
+				if (acc.experience_time_stamp > 0) {
+					acctParts.push(E('span', { 'style': 'opacity:0.8;' }, _('Experience:') + ' ' + fmtQuota(acc.experience_time_stamp)));
+				}
+				accountNode = E('div', { 'class': 'lg-ctrl-line' }, acctParts);
 			} else {
 				accountNode = icons.badge(false, _('Not signed in'), true);
 			}
 
-			rows.push(icons.kvRow(_('Acceleration State'), accActive
-				? icons.badge(true, _('Accelerating'))
-				: icons.badge(false, _('Stopped'), true)));
 			rows.push(icons.kvRow(_('Account & Timer'), accountNode));
 			rows.push(icons.kvRow(_('Game Preset'), this._renderGamePresetNode(accActive)));
 			rows.push(icons.kvRow(_('Device Preset'), this._renderDevicePresetNode(accActive)));
@@ -543,10 +593,38 @@ return view.extend({
 			rows.push(icons.kvRow(_('Device Preset'), this._renderDevicePresetNode(accActive)));
 		}
 
-		rows.push(icons.kvRow(_('LAN IPv4'), E('code', {}, st.lan_ip || '-')));
-		rows.push(icons.kvRow(_('Qualcomm NSS (ecm)'), st.nss_active
+		var guard = tunnel && tunnel.start_guard;
+		var detailRows = [];
+		if (guard && guard.enabled) {
+			var guardRow = icons.kvRow(_('Startup Guard'), guard.started
+				? icons.badge(true, _('Game traffic detected'))
+				: (guard.armed
+					? icons.badge(false, _('Waiting for game') + ': ' + guard.remaining + 's', true)
+					: E('span', { 'style': 'opacity:0.75;' }, _('Idle'))));
+			// Active guard states stay visible; the idle state is a detail.
+			if (guard.started || guard.armed) rows.push(guardRow);
+			else detailRows.push(guardRow);
+		}
+		detailRows.push(icons.kvRow(_('LAN IPv4'), E('code', {}, st.lan_ip || '-')));
+		detailRows.push(icons.kvRow(_('Qualcomm NSS (ecm)'), st.nss_active
 			? icons.badge(true, _('Active'))
 			: E('span', { 'style': 'opacity:0.75;' }, _('Not loaded'))));
+		var gt = acc && acc.game_time;
+		if (gt && gt.length > 0) {
+			gt.forEach(function(en) {
+				if (!en || typeof en !== 'object') return;
+				var secs = (en.speed_time !== undefined) ? en.speed_time
+					: (en.time !== undefined) ? en.time
+					: (en.duration !== undefined) ? en.duration
+					: (en.game_time !== undefined) ? en.game_time
+					: (en.seconds !== undefined) ? en.seconds : undefined;
+				var lbl = en.game_title || en.title || ('#' + (en.game_id || en.id || '?'));
+				detailRows.push(icons.kvRow(String(lbl),
+					(secs !== undefined && secs !== null)
+						? fmtQuota(secs)
+						: E('code', {}, JSON.stringify(en).slice(0, 60))));
+			});
+		}
 		rows.push(icons.kvRow(_('Proxy Coexistence'), this._renderProxyNode(st)));
 
 		var checklistBanner = this._renderChecklistBanner(st, acc);
@@ -555,16 +633,39 @@ return view.extend({
 		nodes.push(modeBanner);
 		nodes.push(E('div', { 'class': 'lg-actions' }, buttons));
 		nodes.push(icons.kvTable(rows));
+		if (detailRows.length > 0) {
+			var detailAttrs = {
+				'class': 'lg-details',
+				'click': function() { self._detailsOpen = !self._detailsOpen; }
+			};
+			if (this._detailsOpen) detailAttrs.open = 'open';
+			nodes.push(E('details', detailAttrs, [
+				E('summary', {}, _('Details')),
+				icons.kvTable(detailRows)
+			]));
+		}
 		return E('div', {}, nodes);
 	},
 
 	_renderTunnelCard: function(tunnel) {
-		var logsLink = E('a', { 'href': L.url('admin/services/leigod/logs') }, _('Inspect in Logs'));
+		var self = this;
+		var checkBtn = icons.btn('search', _('Verify Acceleration'), 'cbi-button-neutral', function() {
+			ui.showModal(_('Verifying Acceleration'), [
+				E('p', { 'class': 'spinning' }, _('Collecting tunnel evidence...'))
+			]);
+			callGameCheck().then(function(res) {
+				ui.hideModal();
+				self._showGameCheckResult(res || {});
+			}).catch(function(err) {
+				ui.hideModal();
+				ui.addNotification(null, E('p', {}, String(err)), 'error');
+			});
+		}, true);
 
 		if (!tunnel || !tunnel.active) {
 			return icons.kvTable([
 				icons.kvRow(_('Tunnel Status'), E('span', { 'style': 'opacity:0.75;' }, _('Inactive'))),
-				icons.kvRow(_('IP Details'), logsLink)
+				icons.kvRow(_('Acceleration Check'), checkBtn)
 			]);
 		}
 
@@ -573,10 +674,13 @@ return view.extend({
 			geoText += ' (' + tunnel.node_delay_ms + ' ms)';
 
 		var m = tunnel.idle_meter || {};
-		var meterText = fmtBytes(m.bytes || 0) + ' ' + _('total') + ' · +' + fmtBytes(m.delta || 0) + '/10s';
+		var meterText = fmtBytes(m.bytes || 0) + ' ' + _('total') + ' · +' + fmtBytes(m.delta || 0) + '/' + (m.interval || 10) + 's';
 		if (tunnel.idle_stop) {
-			var rem = Math.max(0, (m.timeout || 300) - (m.idle_secs || 0));
+			var rem = Math.max(0, ((m.timeout || 300) * 3) - (m.idle_secs || 0));
 			meterText += ' · ' + _('Cutoff:') + ' ' + rem + 's';
+			if (m.warn) {
+				meterText += ' · ' + _('Stopping soon if idle continues');
+			}
 		}
 
 		return icons.kvTable([
@@ -585,7 +689,72 @@ return view.extend({
 				? icons.badge(true, geoText)
 				: E('span', { 'style': 'opacity:0.75;' }, geoText)),
 			icons.kvRow(_('Traffic'), E('span', {}, meterText)),
-			icons.kvRow(_('IP Details'), logsLink)
+			icons.kvRow(_('Acceleration Check'), checkBtn)
+		]);
+	},
+
+	_showGameCheckResult: function(res) {
+		var verdict = res.verdict || 'NO_TRAFFIC';
+		var good = (verdict === 'ACC_ACTIVE' || verdict === 'ACC_IDLE');
+		var labels = {
+			ACC_ACTIVE: _('Accelerated: game traffic is flowing'),
+			ACC_IDLE: _('Accelerated: connection established, no traffic yet'),
+			BYPASS_ONLY: _('Not accelerated: traffic is bypassing Leigod'),
+			NO_TRAFFIC: _('No traffic detected from accelerated devices'),
+			STATE_STALE: _('State mismatch: acceleration marked active but core is not running'),
+			INACTIVE: _('Acceleration is not active')
+		};
+		var rows = [
+			icons.kvRow(_('Verdict'), icons.badge(good, labels[verdict] || verdict, !good)),
+			icons.kvRow(_('Core'), icons.badge(!!res.core_running,
+				(res.core_engine || '-') + ' · ' + (res.core_running ? _('running') : _('stopped')), !res.core_running)),
+			icons.kvRow(_('State File'), icons.badge(!!res.pc_state_active,
+				res.pc_state_active ? _('active') : _('inactive'), !res.pc_state_active)),
+			icons.kvRow(_('Connections'), E('span', {},
+				'ACC ' + (res.acc_conns || 0) + ' · BYPASS ' + (res.bypass_conns || 0) + ' · FALLBACK ' + (res.fallback_conns || 0))),
+			icons.kvRow(_('Tunnel Bytes'), E('span', {},
+				fmtBytes(res.total_bytes > 0 ? res.total_bytes : 0) +
+				(res.live_delta_bytes >= 0 ? (' · +' + fmtBytes(res.live_delta_bytes) + '/2s') : ' · ' + _('no live counter'))))
+		];
+
+		var guard = res.start_guard || {};
+		if (guard.enabled) {
+			rows.push(icons.kvRow(_('Startup Guard'), guard.started
+				? icons.badge(true, _('Game traffic detected'))
+				: icons.badge(false, _('Waiting for game') + ': ' + (guard.remaining || 0) + 's', true)));
+		}
+
+		var targets = res.targets || [];
+		var targetNode = targets.length
+			? E('div', { 'class': 'lg-table-wrap' }, [
+				E('table', { 'class': 'lg-table' }, [
+					E('thead', {}, [
+						E('tr', {}, [
+							E('th', {}, _('Action')),
+							E('th', {}, _('Domain')),
+							E('th', {}, _('Destination')),
+							E('th', {}, _('Bytes'))
+						])
+					]),
+					E('tbody', {}, targets.map(function(t) {
+						return E('tr', {}, [
+							E('td', {}, t.action || '-'),
+							E('td', {}, t.host || '-'),
+							E('td', {}, E('code', {}, t.dest || '-')),
+							E('td', {}, t.bytes ? fmtBytes(t.bytes) : '-')
+						]);
+					}))
+				])
+			])
+			: E('span', { 'class': 'lg-help' }, _('No targets observed.'));
+
+		ui.showModal(_('Acceleration Check'), [
+			icons.kvTable(rows),
+			E('div', { 'style': 'font-weight:600;margin:14px 0 6px;' }, _('Observed Targets')),
+			targetNode,
+			E('div', { 'style': 'display:flex;justify-content:flex-end;margin-top:14px;' }, [
+				E('button', { 'class': 'cbi-button cbi-button-neutral', 'click': ui.hideModal }, _('Close'))
+			])
 		]);
 	},
 
@@ -686,7 +855,7 @@ return view.extend({
 		poll.add(function() {
 			self._pollTick++;
 			return self._refresh(self._pollTick % 2 === 0, false);
-		}, 6);
+		}, 10);
 
 		return icons.page('shield', _('Leigod Accelerator'), null, [
 			icons.card(_('Runtime & Control'), null, [this._overviewContainer]),

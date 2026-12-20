@@ -46,6 +46,28 @@ function shortBinVersion(name, raw) {
 	return s.split(/\s+/)[0];
 }
 
+// Backend notes are English; map by component id so they go through _().
+function depNote(item) {
+	switch (item && item.id) {
+		case 'curl': return _('CDN download and API checks');
+		case 'libpcap1': return _('Required shared library for acc-gw');
+		case 'conntrack': return _('NSS/conntrack flow flush on acceleration start');
+		case 'ip-full': return _('Full iproute2 (ip tuntap / policy routing)');
+		case 'iptables-nft': return _('nf_tables translation layer (no iptables-legacy)');
+		case 'iptables-mod-tproxy': return _('User-space TPROXY target for iptables-nft');
+		case 'ipset': return _('Address sets for iptables-nft TPROXY and TUN');
+		case 'nftables': return _('Native nftables CLI for fw4 / NftableMgr');
+		case 'kmod-nft-tproxy': return _('Kernel nft_tproxy module (firmware build-time)');
+		case 'kmod-ipt-tproxy': return _('Kernel xt_TPROXY module for iptables-nft (firmware build-time)');
+		case 'kmod-nft-socket': return _('Kernel nft_socket module for native NftableMgr (firmware build-time)');
+		case 'kmod-nft-compat': return _('Kernel nft_compat bridge for iptables-nft (firmware build-time)');
+		case 'kmod-ipt-ipset': return _('Kernel ip_set modules (firmware build-time)');
+		case 'kmod-tun': return _('Kernel TUN device /dev/net/tun (firmware build-time)');
+		case 'upnp': return _('SSDP discovery required for mobile App binding');
+		default: return (item && item.note) || '';
+	}
+}
+
 function copyText(text) {
 	if (navigator.clipboard && navigator.clipboard.writeText) {
 		return navigator.clipboard.writeText(text).then(function() { return true; }, function() { return false; });
@@ -144,11 +166,27 @@ return view.extend({
 		]);
 	},
 
-	_renderGroupCard: function(title, descr, items, pkgMgr, extraRows) {
+	_renderGroupCard: function(title, descr, items, pkgMgr, extraRows, groupKey, forceExpand) {
+		var self = this;
+		var allOk = items.every(function(i) { return !!i.ok; });
+		var collapsible = !!groupKey && allOk && !forceExpand;
+		if (collapsible && !(this._expandedGroups && this._expandedGroups[groupKey])) {
+			return icons.card(title, null, [
+				E('div', { 'class': 'lg-ctrl-line' }, [
+					icons.badge(true, _('All ready')),
+					icons.btn('info', _('Expand'), 'cbi-button-neutral', function() {
+						self._expandedGroups = self._expandedGroups || {};
+						self._expandedGroups[groupKey] = true;
+						self._renderLayers();
+					}, true)
+				])
+			]);
+		}
+
 		var rows = items.map(function(item) {
 			var actionCell;
 			if (item.ok) {
-				actionCell = E('span', { 'style': 'opacity:0.65;' }, _('Ready'));
+				actionCell = E('span', { 'style': 'opacity:0.65;' }, '-');
 			} else if (item.installable && (pkgMgr === 'apk' || pkgMgr === 'opkg')) {
 				var installCmd = (pkgMgr === 'apk' ? 'apk add ' : 'opkg install ') + item.pkg;
 				actionCell = icons.btn('download', _('Install'), 'cbi-button-action', function() {
@@ -169,13 +207,16 @@ return view.extend({
 				actionCell = E('span', { 'style': 'font-size:12px;opacity:0.75;' }, _('Firmware build-time'));
 			}
 
+			var compCell = [E('span', { 'style': 'font-weight:600;' }, item.id)];
+			if (item.pkg && item.pkg !== item.id) {
+				compCell.push(E('div', { 'class': 'lg-help' }, E('code', {}, item.pkg)));
+			}
 			return E('tr', {}, [
-				E('td', { 'style': 'font-weight:600;' }, item.id),
-				E('td', {}, E('code', {}, item.pkg)),
+				E('td', {}, compCell),
 				E('td', {}, item.ok
 					? icons.badge(true, _('Available'))
 					: icons.badge(false, _('Missing'), item.layer === 'coexist')),
-				E('td', {}, item.note),
+				E('td', {}, depNote(item)),
 				E('td', {}, actionCell)
 			]);
 		});
@@ -184,13 +225,21 @@ return view.extend({
 			extraRows.forEach(function(r) { rows.push(r); });
 		}
 
+		var headExtra = null;
+		if (groupKey && collapsible) {
+			headExtra = icons.btn('info', _('Collapse'), 'cbi-button-neutral', function() {
+				self._expandedGroups = self._expandedGroups || {};
+				self._expandedGroups[groupKey] = false;
+				self._renderLayers();
+			}, true);
+		}
+
 		return icons.card(title, descr, [
 			E('div', { 'class': 'lg-table-wrap' }, [
 				E('table', { 'class': 'lg-table' }, [
 					E('thead', {}, [
 						E('tr', {}, [
 							E('th', {}, _('Component')),
-							E('th', {}, _('Package')),
 							E('th', { 'style': 'width:130px;' }, _('Status')),
 							E('th', {}, _('Purpose')),
 							E('th', { 'style': 'width:140px;' }, _('Action'))
@@ -199,7 +248,24 @@ return view.extend({
 					E('tbody', {}, rows)
 				])
 			])
-		]);
+		], headExtra);
+	},
+
+	_renderLayers: function() {
+		var deps = this._depsData || {};
+		var items = deps.items || [];
+		var kernel = items.filter(function(x) { return x.layer === 'kernel'; });
+		var coexist = items.filter(function(x) { return x.layer === 'coexist'; });
+		if (this._layer2Wrap) {
+			this._layer2Wrap.innerHTML = '';
+			this._layer2Wrap.appendChild(this._renderGroupCard(_('Layer 2 · Kernel Modules'), null, kernel, deps.pkg_mgr, null, 'kernel'));
+		}
+		if (this._layer3Wrap) {
+			this._layer3Wrap.innerHTML = '';
+			var proxy = deps.proxy || {};
+			var coexistAction = !!(proxy.present && proxy.nikki_present && !proxy.nikki_ok);
+			this._layer3Wrap.appendChild(this._renderGroupCard(_('Layer 3 · Discovery & Proxy'), null, coexist, deps.pkg_mgr, this._renderCoexistExtras(deps), 'coexist', coexistAction));
+		}
 	},
 
 	_renderCoexistExtras: function(deps) {
@@ -208,7 +274,6 @@ return view.extend({
 		if (engines.length === 0) {
 			return [E('tr', {}, [
 				E('td', { 'style': 'font-weight:600;' }, 'proxy-coexist'),
-				E('td', {}, E('code', {}, '-')),
 				E('td', {}, E('span', { 'style': 'opacity:0.7;' }, _('Not detected'))),
 				E('td', {}, _('None detected.')),
 				E('td', {}, E('span', { 'style': 'opacity:0.65;' }, '-'))
@@ -231,8 +296,10 @@ return view.extend({
 				noteCell = _('Bypass game devices in proxy ACL.');
 			}
 			return E('tr', {}, [
-				E('td', { 'style': 'font-weight:600;' }, eng),
-				E('td', {}, E('code', {}, '/etc/config/' + eng)),
+				E('td', {}, [
+					E('span', { 'style': 'font-weight:600;' }, eng),
+					E('div', { 'class': 'lg-help' }, E('code', {}, '/etc/config/' + eng))
+				]),
 				E('td', {}, statusCell),
 				E('td', {}, noteCell),
 				E('td', {}, E('span', { 'style': 'font-size:12px;opacity:0.75;' }, _('ACL / Policy')))
@@ -288,8 +355,10 @@ return view.extend({
 		}
 
 		return [
-			E('div', { 'class': 'lg-help', 'style': 'margin-bottom:10px;' },
+			E('div', { 'class': 'lg-help', 'style': 'margin-bottom:6px;' },
 				_('Execute via ttyd or SSH.')),
+			E('div', { 'class': 'lg-help', 'style': 'margin-bottom:10px;' },
+				_('Standard binaries in /usr/bin/ are managed via apk / opkg.')),
 			E('div', { 'class': 'lg-table-wrap' }, [
 				E('table', { 'class': 'lg-table' }, [
 					E('thead', {}, [
@@ -424,17 +493,21 @@ return view.extend({
 					]),
 					E('tbody', {}, compRows)
 				])
-			]),
-			E('div', { 'class': 'lg-help', 'style': 'margin-top:10px;' },
-				_('Standard binaries in /usr/bin/ are managed via apk / opkg. Use CLI Deploy for install commands.'))
+			])
 		], headActions);
+
+		this._depsData = deps;
+		this._expandedGroups = this._expandedGroups || {};
+		this._layer2Wrap = E('div', {});
+		this._layer3Wrap = E('div', {});
+		this._renderLayers();
 
 		return icons.page('cpu', _('Dependencies & Core Management'), null, [
 			this._renderModeReadinessCard(deps),
 			compCard,
 			this._renderGroupCard(_('Layer 1 · User-Space Tools'), null, userspace, deps.pkg_mgr),
-			this._renderGroupCard(_('Layer 2 · Kernel Modules'), null, kernel, deps.pkg_mgr),
-			this._renderGroupCard(_('Layer 3 · Discovery & Proxy'), null, coexist, deps.pkg_mgr, this._renderCoexistExtras(deps))
+			this._layer2Wrap,
+			this._layer3Wrap
 		]);
 	},
 

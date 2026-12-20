@@ -94,11 +94,34 @@ oss_is_running() {
 }
 
 oss_get_bytes() {
+	# Prefer the core's ACC-only byte counter (/status acc_bytes): the nft
+	# oss_bytes counter also counts bypassed traffic (downloads/video dialed
+	# direct by the core), which would defeat idle detection. Older cores
+	# without acc_bytes fall back to the nft counter.
+	local b=""
+	if command -v curl >/dev/null 2>&1 && command -v jsonfilter >/dev/null 2>&1; then
+		b=$(curl -s --max-time 2 "http://${OSS_API_ADDR}/status" 2>/dev/null | jsonfilter -e '@.acc_bytes' 2>/dev/null)
+	fi
+	case "$b" in
+		""|*[!0-9]*) ;;
+		*) echo "$b"; return 0 ;;
+	esac
 	command -v nft >/dev/null 2>&1 || { echo "0"; return 0; }
-	local b
 	b=$(nft list counter inet leigod_oss oss_bytes 2>/dev/null | awk '/bytes/{for(i=1;i<=NF;i++) if($i=="bytes") print $(i+1)}' | head -n 1)
 	case "$b" in
 		""|*[!0-9]*) echo "0" ;;
+		*) echo "$b" ;;
+	esac
+}
+
+# UDP-only ACC bytes from /status (empty when the core has no such counter).
+oss_get_udp_bytes() {
+	command -v curl >/dev/null 2>&1 || return 0
+	command -v jsonfilter >/dev/null 2>&1 || return 0
+	local b
+	b=$(curl -s --max-time 2 "http://${OSS_API_ADDR}/status" 2>/dev/null | jsonfilter -e '@.udp_acc_bytes' 2>/dev/null)
+	case "$b" in
+		""|*[!0-9]*) ;;
 		*) echo "$b" ;;
 	esac
 }
@@ -136,8 +159,14 @@ oss_stop() {
 		nft delete table inet leigod_revanced 2>/dev/null || true
 	fi
 	if command -v ip >/dev/null 2>&1; then
-		while ip rule show 2>/dev/null | grep -q "^${OSS_RULE_PREF}:"; do
-			ip rule del pref "$OSS_RULE_PREF" 2>/dev/null || break
+		local lan_if _pref spec
+		lan_if=$(oss_get_lan_if)
+		# Remove only our own pref 50 rule (fwmark 0x99 -> table 199).
+		# Never delete unrelated policy-routing rules that share pref 50.
+		ip rule del pref "$OSS_RULE_PREF" iif "$lan_if" fwmark "$OSS_MARK" lookup "$OSS_RT_TABLE" 2>/dev/null || true
+		ip rule show 2>/dev/null | grep "^${OSS_RULE_PREF}:" | grep -E "fwmark ${OSS_MARK}(/|[[:space:]])" | grep -E "lookup ${OSS_RT_TABLE}([[:space:]]|$)" | while read -r _pref spec; do
+			# shellcheck disable=SC2086
+			ip rule del ${spec} 2>/dev/null || true
 		done
 		ip route flush table "$OSS_RT_TABLE" 2>/dev/null || true
 		ip link del "$OSS_TUN_DEV" 2>/dev/null || true
@@ -368,24 +397,43 @@ oss_start() {
 	local core_mode="tproxy"
 	[ "$mode" = "tun" ] && core_mode="bridge"
 
-	local routing_mode tcp_fb tcp_fb_flag="true" rules_arg="" verbose_arg=""
+	local routing_mode tcp_fb tcp_fb_flag="true" rules_arg="" verbose_arg="" wrapper_args=""
+	local base_allow_mode="off" hosts_mode="ignore"
 	routing_mode=$(uci -q get leigod.base.oss_routing_mode 2>/dev/null || echo "smart")
 	case "$routing_mode" in
 		smart|geoip|global) ;;
 		*) routing_mode="smart" ;;
 	esac
+	base_allow_mode=$(uci -q get leigod.base.base_allow_mode 2>/dev/null || echo "off")
+	case "$base_allow_mode" in
+		off|fallback|always) ;;
+		*) base_allow_mode="off" ;;
+	esac
+	hosts_mode=$(uci -q get leigod.base.hosts_mode 2>/dev/null || echo "ignore")
+	case "$hosts_mode" in
+		ignore|bypass|block) ;;
+		*) hosts_mode="ignore" ;;
+	esac
 	tcp_fb=$(uci -q get leigod.base.oss_tcp_fallback 2>/dev/null || echo "1")
-	[ "$tcp_fb" = "0" ] || [ "$tcp_fb" = "false" ] && tcp_fb_flag="false"
+	if [ "$tcp_fb" = "0" ] || [ "$tcp_fb" = "false" ]; then tcp_fb_flag="false"; fi
 	[ "$log_lvl" = "debug" ] && verbose_arg="-verbose"
 	[ -s "$OSS_RULES_JSON" ] && rules_arg="$OSS_RULES_JSON"
+	# Older leigod-oss-core builds reject unknown flags; only pass the
+	# wrapper-translation options when the binary advertises them.
+	wrapper_args=""
+	if "$core_bin" -h 2>&1 | grep -q -- '-base-allow'; then
+		wrapper_args="-base-allow $base_allow_mode -hosts-mode $hosts_mode"
+	fi
 
-	[ "$log_sink" != "/dev/null" ] && printf '[%s] Starting OSS Core (%s, mode=%s, routing=%s, tcp_fallback=%s, tun_engine=%s, node=%s:%s)\n' \
-		"$(date '+%Y-%m-%d %H:%M:%S')" "$core_bin" "$mode" "$routing_mode" "$tcp_fb_flag" "$tun_engine" "$speed_ip" "$port" >> "$OSS_LOG"
+	[ "$log_sink" != "/dev/null" ] && printf '[%s] Starting OSS Core (%s, mode=%s, routing=%s, tcp_fallback=%s, base_allow=%s, hosts=%s, tun_engine=%s, node=%s:%s)\n' \
+		"$(date '+%Y-%m-%d %H:%M:%S')" "$core_bin" "$mode" "$routing_mode" "$tcp_fb_flag" "$base_allow_mode" "$hosts_mode" "$tun_engine" "$speed_ip" "$port" >> "$OSS_LOG"
 
+	# shellcheck disable=SC2086  # wrapper_args/verbose_arg are intentional word-split option strings
 	${nohup_cmd} "$core_bin" \
 		-mode "$core_mode" \
 		-routing "$routing_mode" \
 		-tcp-fallback="$tcp_fb_flag" \
+		${wrapper_args} \
 		${rules_arg:+-rules "$rules_arg"} \
 		${verbose_arg} \
 		-tproxy "0.0.0.0:${OSS_TPROXY_PORT}" \
@@ -581,6 +629,7 @@ case "$1" in
 	stop)         oss_stop ;;
 	status)       oss_is_running && echo "running" || echo "stopped" ;;
 	bytes)        oss_get_bytes ;;
+	udp_bytes)    oss_get_udp_bytes ;;
 	version)      oss_core_version ;;
 	reload_fw)    oss_reload_fw ;;
 	find_bin)     oss_find_bin "$2" ;;
@@ -590,4 +639,8 @@ case "$1" in
 	geoip_fetch)  oss_geoip_fetch "$2" ;;
 	geoip_import) oss_geoip_import "$2" ;;
 	geoip_status) oss_geoip_status ;;
+	*)
+		echo "Usage: $0 {start <mode> [tun_engine] <speed_ip> <port> <user> <pass> <macs> <ips> [spares]|stop|status|bytes|version|reload_fw|find_bin|bin_source|bin_version|engines_json|geoip_fetch|geoip_import|geoip_status}" >&2
+		exit 1
+		;;
 esac
